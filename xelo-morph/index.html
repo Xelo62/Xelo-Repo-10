@@ -220,6 +220,7 @@ input[type=color]::-moz-color-swatch { border: 0; border-radius: 6px; }
 .meter i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 4px; }
 #lyDlg #lyText { width: 100%; height: min(46dvh, 360px); resize: none; }
 .tap-count { margin: 0; text-align: center; color: var(--fg-dim); font-size: 14px; min-height: 1.4em; }
+.tap-next { margin: -12px 0 18px; text-align: center; color: var(--fg-dim); font-size: 15px; min-height: 1.4em; overflow-wrap: anywhere; }
 .tap-line { margin: 8px 0 22px; text-align: center; font: 700 34px/1.15 var(--display); min-height: 2.4em; overflow-wrap: anywhere; }
 .tap-btn { width: 100%; height: 130px; border: 0; border-radius: 26px; touch-action: manipulation; background: linear-gradient(145deg, #ff8236, #ef5a10); color: var(--accent-ink); font: 700 32px/1 var(--display); letter-spacing: .06em; text-transform: uppercase; box-shadow: var(--raise); }
 .tap-btn:active { filter: brightness(.9); transform: scale(.99); }
@@ -338,8 +339,9 @@ MORPH</textarea>
         <h2 class="h">Lyrics</h2>
         <label class="switch"><input type="checkbox" id="lyOn"><span data-t>Lyrics-Modus</span></label>
         <div id="lyBody" class="stack" hidden>
-          <div class="row-actions"><button class="btn" id="lyEdit" type="button" data-t>Lyrics bearbeiten</button></div>
+          <div class="row-actions"><button class="btn" id="lyEdit" type="button" data-t>Lyrics bearbeiten</button><button class="btn" id="lyFromFile" type="button" hidden data-t>Lyrics aus Datei laden</button></div>
           <p class="hint" style="margin:0" id="lyInfo"></p>
+          <p class="hint" style="margin:0" id="lyTapMsg"></p>
           <p class="sub" data-t>Einlauf</p>
           <div class="chips" id="lyStyle" role="group" aria-label="Einlauf"></div>
           <div class="sliders" id="lySliders"></div>
@@ -459,8 +461,15 @@ MORPH</textarea>
     </button>
   </div>
   <p class="hint" style="margin:0 0 18px" data-t>Der Song startet von vorn. Tippe genau dann, wenn die angezeigte Zeile gesungen wird.</p>
+  <div id="tapOpts" class="stack" style="margin-bottom:18px">
+    <p class="sub" data-t>Tippen</p>
+    <div class="chips" id="tapBy" role="group" aria-label="Tippen"></div>
+    <p class="sub" data-t>Geschwindigkeit</p>
+    <div class="chips" id="tapRate" role="group" aria-label="Geschwindigkeit"></div>
+  </div>
   <p class="tap-count" id="tapCount"></p>
   <p class="tap-line" id="tapLine"></p>
+  <p class="tap-next" id="tapNext"></p>
   <button class="tap-btn" id="tapBtn" type="button" autofocus data-t>Start</button>
   <div class="row-actions" style="margin-top:16px">
     <button class="btn" id="tapUndo" type="button" data-t>Zurück</button>
@@ -579,7 +588,10 @@ const EN = {
  "Timing": "Timing", "Automatisch": "Automatic", "Getippt": "Tapped", "Gesang beginnt hier": "Vocals start here", "Gesang endet hier": "Vocals end here",
  "Gesang beginnt bei": "Vocals start at", "Gesang endet bei": "Vocals end at", "Im Takt tippen": "Tap along", "Vorlauf": "Lead",
  "Lyrics tippen": "Tap lyrics", "Der Song startet von vorn. Tippe genau dann, wenn die angezeigte Zeile gesungen wird.": "The song restarts. Tap exactly when the line shown starts to be sung.",
- "Jetzt!": "Now!", "Zurück": "Undo", "Zeile": "Line", "Alle Zeilen getippt.": "All lines tapped.", "Aufnahme = Songlänge": "Recording = song length",
+ "Jetzt!": "Now!", "Zurück": "Undo", "Zeile": "Line", "Alle Zeilen getippt.": "All lines tapped.",
+ "Tippen": "Tap", "Pro Strophe": "Per stanza", "Pro Zeile": "Per line", "Geschwindigkeit": "Speed", "Strophe": "Stanza", "Zeilen": "lines",
+ "Lade zuerst einen Song.": "Load a song first.", "Füge zuerst Lyrics ein.": "Add lyrics first.",
+ "Lyrics aus Datei laden": "Load lyrics from file", "Lyrics aus der Datei übernommen.": "Lyrics taken from the file.", "Aufnahme = Songlänge": "Recording = song length",
  "Lyrics-Modus": "Lyrics mode", "Einlauf": "Entrance", "Blende": "Fade", "Zufall": "Random",
  "Sekunden pro Zeile": "Seconds per line", "Über Songlänge verteilen": "Spread over song length", "Keyword-Farbe": "Keyword color", "Bilder": "captions",
  "Eine Zeile ergibt ein Bild. Angaben in eckigen Klammern wie [Verse] werden entfernt. Mit *Sternchen* markierst du Keywords, sie bekommen die Keyword-Farbe. Das gilt auch im normalen Textfeld.": "One line becomes one caption. Tags in square brackets like [Verse] are removed. Mark keywords with *asterisks* to give them the keyword color. This works in the normal text field too.",
@@ -1685,23 +1697,80 @@ function buildMusic() {
   buildSeek(); syncSongBtn();
 }
 $('songBtn').addEventListener('click', () => $('songFile').click());
+let songFileObj = null;
+function be32(u, i) { return ((u[i] << 24) | (u[i + 1] << 16) | (u[i + 2] << 8) | u[i + 3]) >>> 0; }
+function syncsafe(u, i) { return ((u[i] & 0x7f) << 21) | ((u[i + 1] & 0x7f) << 14) | ((u[i + 2] & 0x7f) << 7) | (u[i + 3] & 0x7f); }
+/* Liedtext aus dem ID3-Tag (USLT) lesen, so wie Suno ihn in die MP3 schreibt */
+async function readId3Lyrics(file) {
+  try {
+    const head = new Uint8Array(await file.slice(0, 10).arrayBuffer());
+    if (head[0] !== 0x49 || head[1] !== 0x44 || head[2] !== 0x33) return '';
+    const total = 10 + syncsafe(head, 6);
+    const u = new Uint8Array(await file.slice(0, Math.min(total, 8 * 1024 * 1024)).arrayBuffer());
+    const ver = u[3];
+    let p = 10;
+    if (u[5] & 0x40) p += ver === 4 ? syncsafe(u, p) : be32(u, p) + 4;
+    while (p + 10 <= u.length) {
+      const id = String.fromCharCode(u[p], u[p + 1], u[p + 2], u[p + 3]);
+      if (!/^[A-Z0-9]{4}$/.test(id)) break;
+      const fs = ver === 4 ? syncsafe(u, p + 4) : be32(u, p + 4), body = p + 10;
+      if (fs <= 0) break;
+      if (id === 'USLT' && fs > 4) {
+        const enc = u[body], end = Math.min(u.length, body + fs);
+        let q = body + 4;
+        if (enc === 1 || enc === 2) { while (q + 1 < end && !(u[q] === 0 && u[q + 1] === 0)) q += 2; q += 2; }
+        else { while (q < end && u[q] !== 0) q++; q += 1; }
+        const dec = new TextDecoder(enc === 0 ? 'iso-8859-1' : enc === 1 ? 'utf-16' : enc === 2 ? 'utf-16be' : 'utf-8');
+        return dec.decode(u.subarray(q, end)).replace(/\r\n?/g, '\n');
+      }
+      p = body + fs;
+    }
+  } catch (e) { /* ohne Lyrics weiter */ }
+  return '';
+}
+function applyFileLyrics(force) {
+  const L = state.lyr, txt = state.fileLyrics || '';
+  $('lyFromFile').hidden = !txt;
+  if (!txt) return;
+  if (force || !L.text.trim() || L.text === DEFAULT_LYRICS) {
+    L.text = txt; $('lyText').value = txt; L.on = true; $('lyOn').checked = true; $('lyBody').hidden = false;
+    updateLyrics(); $('lyTapMsg').textContent = tr('Lyrics aus der Datei übernommen.');
+  }
+}
+/* iOS meldet die Länge oft erst später oder falsch: mehrere Wege, bis sie stimmt */
+function setSongDuration(d) {
+  if (!isFinite(d) || d < 1) return false;
+  if (state.song && Math.abs(state.song.dur - d) < .25) return true;
+  state.song = { dur: d, name: state.songName };
+  $('songInfo').hidden = false; $('songInfo').textContent = state.songName + ' · ' + fmtTime(d);
+  $('musicBody').hidden = false; $('songBtn').textContent = tr('Anderen Song laden');
+  buildSeek(); syncSongBtn(); updateLyrics(); buildLyrics();
+  return true;
+}
+async function decodeDuration(file) {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext, c = new AC();
+    const buf = await c.decodeAudioData(await file.arrayBuffer());
+    if (c.close) c.close();
+    return buf.duration;
+  } catch (e) { return 0; }
+}
 $('songFile').addEventListener('change', e => {
   const f = e.target.files && e.target.files[0];
   if (!f) return;
   if (songUrl) URL.revokeObjectURL(songUrl);
-  audio.pause(); songUrl = URL.createObjectURL(f); audio.src = songUrl;
-  state.songName = f.name.replace(/\.[^.]+$/, '');
+  audio.pause(); songFileObj = f; songUrl = URL.createObjectURL(f); audio.src = songUrl;
+  state.songName = f.name.replace(/^[0-9a-f]{8}-/, '').replace(/\.[^.]+$/, '');
+  state.song = null; state.lyr.tl = []; syncTiming();
   $('songInfo').hidden = false; $('songInfo').textContent = '…';
   $('musicBody').hidden = false; audio.load();          // iOS lädt oft erst nach dem ersten Abspielen
-  setTimeout(() => { if (!state.song && !audio.error && audio.src === songUrl) $('songInfo').textContent = tr('Tippe auf Abspielen, um den Song zu laden.'); }, 2500);
+  readId3Lyrics(f).then(txt => { state.fileLyrics = txt; applyFileLyrics(false); });
+  setTimeout(async () => {
+    if (state.song || audio.error || audio.src !== songUrl) return;
+    if (!setSongDuration(await decodeDuration(songFileObj))) $('songInfo').textContent = tr('Tippe auf Abspielen, um den Song zu laden.');
+  }, 1800);
 });
-audio.addEventListener('loadedmetadata', () => {
-  if (!isFinite(audio.duration)) return;
-  state.song = { dur: audio.duration, name: state.songName };
-  $('songInfo').textContent = state.songName + ' · ' + fmtTime(audio.duration);
-  $('musicBody').hidden = false; $('songBtn').textContent = tr('Anderen Song laden');
-  buildSeek(); syncSongBtn(); updateLyrics(); buildLyrics();
-});
+['loadedmetadata', 'durationchange', 'canplay', 'playing'].forEach(ev => audio.addEventListener(ev, () => setSongDuration(audio.duration)));
 audio.addEventListener('error', () => { $('songInfo').hidden = false; $('songInfo').textContent = tr('Der Song konnte nicht gelesen werden. Versuche MP3, M4A oder WAV.'); });
 audio.addEventListener('play', syncSongBtn); audio.addEventListener('pause', syncSongBtn);
 $('songPlay').addEventListener('click', () => {
@@ -1732,10 +1801,23 @@ function splitLine(line) {
   if (cur) out.push(cur);
   return out.flatMap(o => (vis(o).length <= 48 || !o.includes(' ')) ? [o] : splitMid(o));
 }
+const DEFAULT_LYRICS = state.lyr.text;
 function updateLyrics() {
-  const L = state.lyr, items = [];
-  L.text.split(/\n+/).forEach(raw => { const line = raw.replace(/\[[^\]]*\]/g, '').replace(/\s{2,}/g, ' ').trim(); if (line) splitLine(line).forEach(p => items.push(wrapLines(p))); });
-  L.items = items; L.idx = 0;
+  const L = state.lyr, items = [], groups = [], labels = [];
+  let g = 0, any = false, pending = '';
+  L.text.split('\n').forEach(raw => {
+    const tag = raw.match(/^\s*\[([^\]]*)\]\s*$/);
+    const line = raw.replace(/\[[^\]]*\]/g, '').replace(/\s{2,}/g, ' ').trim();
+    if (tag || !line) {                                       // Leerzeile oder [Tag] beginnt eine neue Strophe
+      if (any) { g++; any = false; }
+      if (tag && /^(intro|verse|chorus|pre-?chorus|bridge|outro|hook|refrain|break|drop|interlude|solo)\b/i.test(tag[1].trim())) pending = tag[1].trim();
+      return;
+    }
+    if (!any) labels[g] = pending;
+    splitLine(line).forEach(p => { items.push(wrapLines(p)); groups.push(g); });
+    any = true;
+  });
+  L.items = items; L.groups = groups; L.glabels = labels; L.ng = items.length ? groups[groups.length - 1] + 1 : 0; L.idx = 0;
   if (L.times && L.timesN !== items.length) { L.times = null; L.mode = 0; }
   if (state.song && !L.times) loadTimes();
   rebuildTimeline();
@@ -1810,41 +1892,90 @@ function capFrame() {
 const tapDlg = $('tapDlg');
 let tap = null;
 const lineText = it => (it || '').replace(/\n/g, ' ').replace(/\*/g, '');
+function tapUnits(by) {
+  const L = state.lyr;
+  if (by === 'stanza') {
+    const out = [];
+    for (let g = 0; g < L.ng; g++) {
+      const idx = []; L.groups.forEach((gg, i) => { if (gg === g) idx.push(i); });
+      out.push({ text: lineText(L.items[idx[0]]), sub: (L.glabels[g] ? L.glabels[g] + ' · ' : '') + idx.length + ' ' + tr('Zeilen'), idx });
+    }
+    return out;
+  }
+  return L.items.map((it, i) => ({ text: lineText(it), sub: i + 1 < L.items.length ? lineText(L.items[i + 1]) : '', idx: [i] }));
+}
 function tapRender() {
   if (!tap) return;
-  const items = state.lyr.items, n = items.length, k = tap.times.length;
-  $('tapCount').textContent = tap.running ? tr('Zeile') + ' ' + Math.min(k + 1, n) + ' / ' + n : '';
-  $('tapLine').textContent = k < n ? lineText(items[k]) : tr('Alle Zeilen getippt.');
+  const u = tap.units, k = tap.times.length;
+  $('tapOpts').hidden = tap.running;
+  $('tapCount').textContent = tap.running ? tr(tap.by === 'stanza' ? 'Strophe' : 'Zeile') + ' ' + Math.min(k + 1, u.length) + ' / ' + u.length : '';
+  $('tapLine').textContent = k < u.length ? u[k].text : tr('Alle Zeilen getippt.');
+  $('tapNext').textContent = k < u.length ? u[k].sub : '';
   $('tapBtn').textContent = tap.running ? tr('Jetzt!') : tr('Start');
 }
+function buildTapOpts() {
+  buildChips($('tapBy'), [{ label: tr('Pro Strophe') }, { label: tr('Pro Zeile') }], () => (tap.by === 'stanza' ? 0 : 1), i => { tap.by = i === 0 ? 'stanza' : 'line'; tap.units = tapUnits(tap.by); tapRender(); });
+  buildChips($('tapRate'), [{ label: '1×' }, { label: '0.75×' }, { label: '0.5×' }], () => [1, .75, .5].indexOf(tap.rate), i => { tap.rate = [1, .75, .5][i]; });
+}
 function openTap() {
-  if (!state.song || !state.lyr.items.length || !ensureAudio()) return;
-  tap = { times: [], running: false };
-  tapRender();
+  const L = state.lyr, msg = $('lyTapMsg');
+  msg.textContent = '';
+  if (!state.song) { msg.textContent = tr('Lade zuerst einen Song.'); return; }
+  if (!L.items.length) { msg.textContent = tr('Füge zuerst Lyrics ein.'); return; }
+  if (!ensureAudio()) { msg.textContent = tr('Der Song konnte nicht gelesen werden. Versuche MP3, M4A oder WAV.'); return; }
+  const by = L.ng > 1 && L.ng < L.items.length ? 'stanza' : 'line';
+  tap = { by, rate: 1, units: tapUnits(by), times: [], running: false };
+  buildTapOpts(); tapRender();
   if (tapDlg.showModal) tapDlg.showModal(); else tapDlg.setAttribute('open', '');
 }
 function tapPress() {
   if (!tap) return;
-  const n = state.lyr.items.length;
-  if (!tap.running) { audio.currentTime = 0; audio.play().catch(() => {}); tap.running = true; tap.times = []; tapRender(); return; }
-  if (tap.times.length < n) tap.times.push(audio.currentTime);
+  if (!tap.running) {
+    audio.currentTime = 0; audio.playbackRate = tap.rate;
+    try { audio.preservesPitch = true; audio.webkitPreservesPitch = true; } catch (e) { /* optional */ }
+    audio.play().catch(() => {}); tap.running = true; tap.times = []; tapRender(); return;
+  }
+  if (tap.times.length < tap.units.length) tap.times.push(audio.currentTime);
   tapRender();
-  if (tap.times.length >= n) setTimeout(tapFinish, 450);
+  if (tap.times.length >= tap.units.length) setTimeout(tapFinish, 450);
+}
+/* Strophen-Tipps auf Zeilen verteilen: nach Zeilenlänge, höchstens 5 s pro Zeile */
+function stanzaTimes(taps, units) {
+  const L = state.lyr, n = L.items.length, dur = state.song.dur, ng = units.length, tg = taps.slice();
+  if (tg.length < ng) { const last = tg[tg.length - 1], rem = ng - tg.length; for (let k = 1; k <= rem; k++) tg.push(last + (dur - last) * k / (rem + 1)); }
+  for (let g = 1; g < ng; g++) if (tg[g] < tg[g - 1] + .5) tg[g] = tg[g - 1] + .5;
+  const times = new Array(n);
+  units.forEach((u, g) => {
+    const idx = u.idx, T0 = tg[g], T1 = g + 1 < ng ? tg[g + 1] : Math.min(dur, T0 + idx.length * 4);
+    const w = idx.map(i => Math.sqrt(vis(L.items[i]).replace(/\s/g, '').length + 4)), tot = w.reduce((a, b) => a + b, 0);
+    const span = Math.min(Math.max(1, T1 - T0), idx.length * 5);
+    let acc = T0; idx.forEach((i, k) => { times[i] = acc; acc += span * w[k] / tot; });
+  });
+  return times;
 }
 function tapFinish() {
   if (!tap) return;
-  const L = state.lyr, times = tap.times.slice();
-  audio.pause(); tap = null;
-  if (times.length) { L.times = times; L.timesN = L.items.length; L.mode = 1; saveTimes(); rebuildTimeline(); }
+  const L = state.lyr, t = tap;
+  audio.pause(); audio.playbackRate = 1; tap = null;
+  if (t.times.length) {
+    L.times = t.by === 'stanza' ? stanzaTimes(t.times, t.units) : t.times.slice();
+    L.timesN = L.items.length; L.mode = 1; saveTimes(); rebuildTimeline();
+  }
   if (tapDlg.close) tapDlg.close(); else tapDlg.removeAttribute('open');
   buildLyrics(); dirty = true;
 }
+const tapAbort = () => { audio.pause(); audio.playbackRate = 1; tap = null; };
 $('tapBtn').addEventListener('pointerdown', e => { e.preventDefault(); tapPress(); });
 $('tapBtn').addEventListener('click', e => { if (e.detail === 0) tapPress(); });     // Leertaste und Enter
-$('tapUndo').addEventListener('click', () => { if (tap && tap.times.length) { tap.times.pop(); tapRender(); } });
+$('tapUndo').addEventListener('click', () => {
+  if (!tap || !tap.running || !tap.times.length) return;
+  tap.times.pop();
+  audio.currentTime = Math.max(0, (tap.times.length ? tap.times[tap.times.length - 1] : 0) - 1);   // ein Stück zurückspulen
+  audio.play().catch(() => {}); tapRender();
+});
 $('tapDone').addEventListener('click', tapFinish);
-$('tapClose').addEventListener('click', () => { audio.pause(); tap = null; if (tapDlg.close) tapDlg.close(); else tapDlg.removeAttribute('open'); });
-tapDlg.addEventListener('close', () => { if (tap) { audio.pause(); tap = null; } });
+$('tapClose').addEventListener('click', () => { tapAbort(); if (tapDlg.close) tapDlg.close(); else tapDlg.removeAttribute('open'); });
+tapDlg.addEventListener('close', () => { if (tap) tapAbort(); });
 audio.addEventListener('ended', () => { if (tap && tap.running) tapFinish(); });
 
 const LY_STYLES = ['Glitch', 'Welle', 'Blende', 'Zersprengen', 'Punkte', 'Zufall'];
@@ -1876,6 +2007,7 @@ lyDlg.addEventListener('close', () => { clearTimeout(lyTimer); updateLyrics(); }
 $('lySetS').addEventListener('click', () => { if (!state.song) return; const L = state.lyr; L.S = Math.min(audio.currentTime, state.song.dur - 1); if (L.E && L.E <= L.S + 1) L.E = 0; rebuildTimeline(); buildLyrics(); });
 $('lySetE').addEventListener('click', () => { if (!state.song) return; const L = state.lyr; L.E = Math.max(audio.currentTime, L.S + 2); rebuildTimeline(); buildLyrics(); });
 $('lyTapOpen').addEventListener('click', openTap);
+$('lyFromFile').addEventListener('click', () => applyFileLyrics(true));
 $('lyTapReset').addEventListener('click', () => {
   const L = state.lyr;
   try { localStorage.removeItem(tKey()); } catch (e) { /* optional */ }
