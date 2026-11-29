@@ -225,6 +225,10 @@ input[type=color]::-moz-color-swatch { border: 0; border-radius: 6px; }
 .tap-btn { width: 100%; height: 130px; border: 0; border-radius: 26px; touch-action: manipulation; background: linear-gradient(145deg, #ff8236, #ef5a10); color: var(--accent-ink); font: 700 32px/1 var(--display); letter-spacing: .06em; text-transform: uppercase; box-shadow: var(--raise); }
 .tap-btn:active { filter: brightness(.9); transform: scale(.99); }
 
+/* Auto-Sync: eingeklappter Bereich für manuelle Einstellungen */
+.adv { border-radius: 16px; background: var(--bg); box-shadow: var(--inset-sm); padding: 16px 18px; }
+.adv summary { cursor: pointer; font: 700 15px/1 var(--display); letter-spacing: .07em; text-transform: uppercase; color: var(--fg-dim); }
+
 /* Startseite */
 .logo-btn { background: none; padding: 0; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; cursor: pointer; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
@@ -347,6 +351,12 @@ MORPH</textarea>
           <div class="sliders" id="lySliders"></div>
           <div id="lyTiming" class="stack" hidden>
             <p class="sub" data-t>Timing</p>
+            <button class="btn primary" id="lySync" type="button" data-t>Auto-Sync</button>
+            <div class="prog" id="lyProg" hidden><i></i></div>
+            <p class="hint" style="margin:0" id="lySyncMsg"></p>
+            <details class="adv">
+              <summary data-t>Manuell anpassen</summary>
+              <div class="stack" style="margin-top:18px">
             <div class="chips" id="lyMode" role="group" aria-label="Timing"></div>
             <div id="lyAuto" class="stack">
               <div class="sliders" id="lyAutoSliders"></div>
@@ -360,6 +370,8 @@ MORPH</textarea>
               <button class="btn" id="lyTapReset" type="button" data-t>Zurücksetzen</button>
             </div>
             <div class="sliders" id="lyOffset"></div>
+              </div>
+            </details>
           </div>
           <div class="cf"><label for="lyKw" data-t>Keyword-Farbe</label><div class="cf-ctl"><input type="color" id="lyKw"></div></div>
         </div>
@@ -589,6 +601,10 @@ const EN = {
  "Gesang beginnt bei": "Vocals start at", "Gesang endet bei": "Vocals end at", "Im Takt tippen": "Tap along", "Vorlauf": "Lead",
  "Lyrics tippen": "Tap lyrics", "Der Song startet von vorn. Tippe genau dann, wenn die angezeigte Zeile gesungen wird.": "The song restarts. Tap exactly when the line shown starts to be sung.",
  "Jetzt!": "Now!", "Zurück": "Undo", "Zeile": "Line", "Alle Zeilen getippt.": "All lines tapped.",
+ "Auto-Sync": "Auto-Sync", "Manuell anpassen": "Adjust manually", "Modell wird geladen …": "Loading model …", "Gesang wird analysiert …": "Analyzing vocals …",
+ "Zeilen erkannt": "lines matched", "Zu wenig erkannt. Prüfe Sprache und Text.": "Too little recognized. Check language and text.",
+ "Auto-Sync braucht die öffentliche Seite oder die lokale Datei.": "Auto-Sync needs the public site or the local file.",
+ "Auto-Sync fehlgeschlagen:": "Auto-Sync failed:", "Auto-Sync läuft …": "Auto-Sync running …",
  "Tippen": "Tap", "Pro Strophe": "Per stanza", "Pro Zeile": "Per line", "Geschwindigkeit": "Speed", "Strophe": "Stanza", "Zeilen": "lines",
  "Lade zuerst einen Song.": "Load a song first.", "Füge zuerst Lyrics ein.": "Add lyrics first.",
  "Lyrics aus Datei laden": "Load lyrics from file", "Lyrics aus der Datei übernommen.": "Lyrics taken from the file.", "Aufnahme = Songlänge": "Recording = song length",
@@ -1560,6 +1576,11 @@ function startRec() {
   const msg = $('expMsg');
   if (rec) { stopRec(true); return; }
   if (state.layer === 2 && !state.bgfx) { msg.textContent = tr('Wähle zuerst unter »Hintergrund« eine Animation.'); return; }
+  if (state.lyr.on && state.lyr.items.length && state.song && songFileObj && !state.lyr.times && !state.syncDone && !syncing) {
+    msg.textContent = tr('Auto-Sync läuft …');
+    runAutoSync().then(ok => { if (ok) startRec(); else msg.textContent = $('lySyncMsg').textContent; });
+    return;
+  }
   const mime = pickMime();
   if (!mime) { msg.textContent = tr('Dieser Browser kann kein Video aufnehmen. Am Mac funktioniert Chrome.'); return; }
   const song = state.song;
@@ -1736,6 +1757,7 @@ function applyFileLyrics(force) {
     L.text = txt; $('lyText').value = txt; L.on = true; $('lyOn').checked = true; $('lyBody').hidden = false;
     updateLyrics(); $('lyTapMsg').textContent = tr('Lyrics aus der Datei übernommen.');
   }
+  maybeAutoSync();
 }
 /* iOS meldet die Länge oft erst später oder falsch: mehrere Wege, bis sie stimmt */
 function setSongDuration(d) {
@@ -1745,6 +1767,7 @@ function setSongDuration(d) {
   $('songInfo').hidden = false; $('songInfo').textContent = state.songName + ' · ' + fmtTime(d);
   $('musicBody').hidden = false; $('songBtn').textContent = tr('Anderen Song laden');
   buildSeek(); syncSongBtn(); updateLyrics(); buildLyrics();
+  maybeAutoSync();
   return true;
 }
 async function decodeDuration(file) {
@@ -1761,7 +1784,7 @@ $('songFile').addEventListener('change', e => {
   if (songUrl) URL.revokeObjectURL(songUrl);
   audio.pause(); songFileObj = f; songUrl = URL.createObjectURL(f); audio.src = songUrl;
   state.songName = f.name.replace(/^[0-9a-f]{8}-/, '').replace(/\.[^.]+$/, '');
-  state.song = null; state.lyr.tl = []; syncTiming();
+  state.song = null; state.syncDone = false; state.lyr.tl = []; syncTiming();
   $('songInfo').hidden = false; $('songInfo').textContent = '…';
   $('musicBody').hidden = false; audio.load();          // iOS lädt oft erst nach dem ersten Abspielen
   readId3Lyrics(f).then(txt => { state.fileLyrics = txt; applyFileLyrics(false); });
@@ -1817,6 +1840,7 @@ function updateLyrics() {
     splitLine(line).forEach(p => { items.push(wrapLines(p)); groups.push(g); });
     any = true;
   });
+  if (L.items.join('\n') !== items.join('\n')) state.syncDone = false;
   L.items = items; L.groups = groups; L.glabels = labels; L.ng = items.length ? groups[groups.length - 1] + 1 : 0; L.idx = 0;
   if (L.times && L.timesN !== items.length) { L.times = null; L.mode = 0; }
   if (state.song && !L.times) loadTimes();
@@ -2014,6 +2038,204 @@ $('lyTapReset').addEventListener('click', () => {
   L.times = null; L.mode = 0; rebuildTimeline(); buildLyrics(); dirty = true;
 });
 $('lyKw').addEventListener('input', e => { state.lyr.kc = e.target.value; dirty = true; });
+
+/* ---------- Auto-Sync: Spracherkennung im Browser, dann Text an die erkannten Wörter legen ---------- */
+/* AUTO-SYNC-ALIGN-START */
+const normW = w => w.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9']/g, '');
+function lev(a, b) {
+  const m = a.length, n = b.length;
+  if (!m) return n; if (!n) return m;
+  let prev = new Array(n + 1), cur = new Array(n + 1);
+  for (let j = 0; j <= n; j++) prev[j] = j;
+  for (let i = 1; i <= m; i++) {
+    cur[0] = i;
+    for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    const t = prev; prev = cur; cur = t;
+  }
+  return prev[n];
+}
+function wsim(a, b) {
+  if (a === b) return 1;
+  if (a.length < 3 || b.length < 3) return 0;
+  const sm = 1 - lev(a, b) / Math.max(a.length, b.length);
+  return sm >= .62 ? sm : 0;
+}
+/* asr: erkannte Wörter [{w, start}], items: Textzeilen. Ergebnis: Startzeit je Zeile. */
+function alignLyrics(asr, items) {
+  const Lw = [];
+  items.forEach((it, li) => it.replace(/\*/g, '').split(/\s+/).forEach(w => { const x = normW(w); if (x) Lw.push({ w: x, li }); }));
+  const A = asr.map(x => ({ w: normW(x.w), s: x.start })).filter(x => x.w);
+  const n = Lw.length, m = A.length, W = m + 1;
+  const dp = new Float32Array((n + 1) * W), bt = new Uint8Array((n + 1) * W);
+  const gL = .35, gA = .05;                       // Strafe für übersprungene Textwörter / erkannte Wörter: bevorzugt kompakte Zuordnungen
+  for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) {
+    let best = dp[(i - 1) * W + j] - gL, b = 1;
+    const c2 = dp[i * W + j - 1] - gA; if (c2 > best) { best = c2; b = 2; }
+    const sm = wsim(Lw[i - 1].w, A[j - 1].w);
+    if (sm > 0) { const c3 = dp[(i - 1) * W + j - 1] + sm; if (c3 > best) { best = c3; b = 3; } }
+    dp[i * W + j] = best; bt[i * W + j] = b;
+  }
+  let bi = n, bj = m, bv = -1e9;                   // Anfang und Ende des Songs dürfen ohne Strafe übersprungen werden
+  for (let i = 0; i <= n; i++) if (dp[i * W + m] > bv) { bv = dp[i * W + m]; bi = i; bj = m; }
+  for (let j = 0; j <= m; j++) if (dp[n * W + j] > bv) { bv = dp[n * W + j]; bi = n; bj = j; }
+  const first = {}; let matchedWords = 0;
+  { let i = bi, j = bj;
+    const pairs = [];
+    while (i > 0 && j > 0) {
+      const b = bt[i * W + j];
+      if (b === 3) { pairs.push([i - 1, j - 1]); i--; j--; } else if (b === 1) i--; else j--;
+    }
+    pairs.reverse().forEach(([wi, aj]) => { matchedWords++; const li = Lw[wi].li; if (!(li in first)) first[li] = A[aj].s; });
+  }
+  const N = items.length, start = new Array(N).fill(null);
+  Object.keys(first).forEach(k => { start[+k] = first[k]; });
+  const anch = start.map((v, i) => (v === null ? -1 : i)).filter(i => i >= 0);
+  const len = i => Math.max(4, items[i].replace(/[\s*]/g, '').length);
+  if (anch.length) {
+    for (let k = 0; k < anch.length; k++) {                    // Lücken zwischen zwei Ankern nach Zeilenlänge füllen
+      const a = anch[k], b = k + 1 < anch.length ? anch[k + 1] : N;
+      const gap = []; for (let g = a + 1; g < b; g++) gap.push(g);
+      if (!gap.length) continue;
+      const t0 = start[a], t1 = b < N ? start[b] : t0 + 3.5 * (gap.length + 1);
+      const w = [a, ...gap].map(len), tot = w.reduce((x, y) => x + y, 0);
+      let acc = t0 + (t1 - t0) * w[0] / tot;
+      gap.forEach((g, q) => { start[g] = acc; acc += (t1 - t0) * w[q + 1] / tot; });
+    }
+    for (let g = anch[0] - 1; g >= 0; g--) start[g] = Math.max(0, start[g + 1] - 3);   // vor dem ersten Anker
+  }
+  return { times: start, matched: anch.length, total: N, matchedWords };
+}
+/* AUTO-SYNC-ALIGN-END */
+
+function guessLang(text) {
+  const t = ' ' + text.toLowerCase() + ' ';
+  if (/[äöüß]/.test(t) || /\b(und|ich|nicht|der|die|das|du|ist|wir)\b/.test(t)) return 'german';
+  if (/[ñ¿¡]/.test(t) || /\b(que|los|las|una|con|por)\b/.test(t)) return 'spanish';
+  if (/[àâçéèêëîïôûù]/.test(t) || /\b(les|une|des|est|pas|je)\b/.test(t)) return 'french';
+  return 'english';
+}
+let syncing = false, asrWorker = null, asrReady = false;
+/* Läuft in einem eigenen Hintergrundprozess, damit die Seite bedienbar bleibt */
+function asrWorkerMain() {
+  let pipe = null;
+  self.onmessage = async e => {
+    const m = e.data;
+    try {
+      if (m.type === 'init') {
+        const T = await import(m.base + 'transformers.min.js');
+        T.env.allowLocalModels = false;
+        if (m.local) T.env.backends.onnx.wasm.wasmPaths = m.base;
+        const files = {};
+        pipe = await T.pipeline('automatic-speech-recognition', m.model, {
+          device: 'wasm', dtype: 'q8',
+          progress_callback: pr => {
+            if (pr.status === 'progress' && pr.total) {
+              files[pr.file] = [pr.loaded, pr.total];
+              let l = 0, t = 0;
+              for (const k in files) { l += files[k][0]; t += files[k][1]; }
+              self.postMessage({ type: 'dl', p: l / t });
+            }
+          },
+        });
+        self.postMessage({ type: 'ready' });
+      } else if (m.type === 'run') {
+        const audio = m.audio, SR = 16000, WIN = 30 * SR, STEP = 25 * SR, words = [];
+        const n = Math.max(1, Math.ceil(Math.max(0, audio.length - WIN) / STEP) + 1);
+        for (let k = 0; k < n; k++) {
+          const s0 = k * STEP, slice = audio.subarray(s0, Math.min(audio.length, s0 + WIN));
+          if (slice.length < SR) break;
+          const opts = { return_timestamps: 'word', task: 'transcribe' };
+          if (m.lang) opts.language = m.lang;
+          const out = await pipe(slice, opts);
+          const off = s0 / SR, lo = k === 0 ? 0 : 2.5, hi = s0 + WIN >= audio.length ? 1e9 : 27.5;
+          (out.chunks || []).forEach(c => {
+            const a = c.timestamp[0], b = c.timestamp[1];
+            if (a == null) return;
+            const mid = (a + (b == null ? a : b)) / 2;
+            if (mid >= lo && mid < hi) words.push({ w: c.text, start: a + off, end: (b == null ? a : b) + off });
+          });
+          self.postMessage({ type: 'prog', p: (k + 1) / n });
+        }
+        self.postMessage({ type: 'done', words });
+      }
+    } catch (err) { self.postMessage({ type: 'error', message: String(err && err.message ? err.message : err) }); }
+  };
+}
+function asrCall(msg, onEvt, transfer) {
+  return new Promise((resolve, reject) => {
+    asrWorker.onmessage = e => {
+      const d = e.data;
+      if (d.type === 'error') reject(new Error(d.message));
+      else if (d.type === 'ready' || d.type === 'done') resolve(d.words || true);
+      else if (onEvt) onEvt(d);
+    };
+    asrWorker.onerror = e => reject(new Error(e.message || 'worker error'));
+    asrWorker.postMessage(msg, transfer || []);
+  });
+}
+async function asrInit(onDl) {
+  if (asrReady) return;
+  if (!asrWorker) asrWorker = new Worker(URL.createObjectURL(new Blob(['(' + asrWorkerMain.toString() + ')()'], { type: 'text/javascript' })));
+  const base = window.__TJS_BASE || 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.6/dist/';
+  await asrCall({ type: 'init', base, local: !!window.__TJS_BASE, model: window.__ASR_MODEL || 'onnx-community/whisper-small_timestamped' }, d => { if (d.type === 'dl') onDl(d.p); });
+  asrReady = true;
+}
+function asrRun(audio, lang, onProg) {
+  const copy = new Float32Array(audio);
+  return asrCall({ type: 'run', audio: copy, lang }, d => { if (d.type === 'prog') onProg(d.p); }, [copy.buffer]);
+}
+async function audioTo16k(file) {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const buf = await file.arrayBuffer();
+  let ctx;
+  try { ctx = new AC({ sampleRate: 16000 }); } catch (e) { ctx = new AC(); }
+  const ab = await ctx.decodeAudioData(buf);
+  if (ctx.close) ctx.close();
+  if (ab.sampleRate === 16000) {
+    const out = new Float32Array(ab.length), ch = ab.numberOfChannels;
+    for (let c = 0; c < ch; c++) { const d = ab.getChannelData(c); for (let i = 0; i < out.length; i++) out[i] += d[i] / ch; }
+    return out;
+  }
+  const oc = new OfflineAudioContext(1, Math.ceil(ab.duration * 16000), 16000), src = oc.createBufferSource();
+  src.buffer = ab; src.connect(oc.destination); src.start();
+  return (await oc.startRendering()).getChannelData(0);
+}
+async function runAutoSync() {
+  const L = state.lyr, msg = $('lySyncMsg');
+  if (syncing) return false;
+  if (!state.song || !songFileObj) { msg.textContent = tr('Lade zuerst einen Song.'); return false; }
+  if (!L.items.length) { msg.textContent = tr('Füge zuerst Lyrics ein.'); return false; }
+  syncing = true; state.syncDone = true;
+  $('lySync').disabled = true; $('lyProg').hidden = false;
+  const prog = (p, label) => { $('lyProg').firstElementChild.style.setProperty('--w', Math.round(p * 100) + '%'); msg.textContent = tr(label) + ' ' + Math.round(p * 100) + ' %'; };
+  try {
+    prog(0, 'Modell wird geladen …');
+    await asrInit(p => prog(p * .3, 'Modell wird geladen …'));
+    prog(.3, 'Gesang wird analysiert …');
+    let audio = await audioTo16k(songFileObj);
+    if (window.__ASR_MAXSEC) audio = audio.subarray(0, window.__ASR_MAXSEC * 16000);   // nur für Tests
+    const words = await asrRun(audio, guessLang(L.text), p => prog(.3 + p * .68, 'Gesang wird analysiert …'));
+    // Das Modell schlägt die Stille vor einem Wort oft dem Wort zu: Ende ist verlässlich, Anfang aus der Wortlänge begrenzen
+    words.forEach(x => { x.start = Math.max(x.start, x.end - Math.min(2.5, .35 + .2 * normW(x.w).length)); });
+    window.__asrWords = words;                                  // zum Prüfen
+    const r = alignLyrics(words, L.items);
+    if (r.matched < Math.max(2, Math.round(r.total * .25))) { msg.textContent = tr('Zu wenig erkannt. Prüfe Sprache und Text.'); return false; }
+    L.times = r.times; L.timesN = L.items.length; L.mode = 1; saveTimes(); rebuildTimeline(); buildLyrics(); dirty = true;
+    $('lySyncMsg').textContent = r.matched + ' / ' + r.total + ' ' + tr('Zeilen erkannt');
+    return true;
+  } catch (e) {
+    const t = String(e && e.message ? e.message : e);
+    console.error('Auto-Sync:', t);
+    msg.textContent = /fetch|network|load|import|worker|module/i.test(t) ? tr('Auto-Sync braucht die öffentliche Seite oder die lokale Datei.') : tr('Auto-Sync fehlgeschlagen:') + ' ' + t;
+    return false;
+  } finally { syncing = false; $('lySync').disabled = false; $('lyProg').hidden = true; }
+}
+const autoSyncOK = () => !/iPhone|iPad|iPod/.test(navigator.userAgent) && !window.claude;
+function maybeAutoSync() {
+  const L = state.lyr;
+  if (L.on && L.items.length && state.song && songFileObj && !L.times && !syncing && !state.syncDone && autoSyncOK()) runAutoSync();
+}
+$('lySync').addEventListener('click', () => { state.syncDone = false; runAutoSync(); });
 
 /* ---------- Startseite: zeigt die App selbst in Bewegung ---------- */
 const cover = $('cover'), cvc = $('coverCv'), cctx = cvc.getContext('2d');
