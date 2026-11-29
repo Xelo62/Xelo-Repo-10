@@ -143,6 +143,20 @@ textarea:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
 .d-disc output { font: 700 42px/1 var(--display); letter-spacing: .04em; font-variant-numeric: tabular-nums; }
 .d-disc small { font-size: 12px; line-height: 1; letter-spacing: .08em; text-transform: uppercase; color: var(--fg-dim); }
 
+/* Trackball für die Position der Schrift */
+.ball {
+  position: relative; width: 170px; height: 170px; margin: 4px auto 8px; border-radius: 50%; touch-action: none; cursor: grab;
+  background: linear-gradient(#2a2e37, #2a2e37) center / 1px 64% no-repeat, linear-gradient(#2a2e37, #2a2e37) center / 64% 1px no-repeat, var(--bg);
+  box-shadow: var(--inset);
+}
+.ball:focus-visible { outline: 2px solid var(--accent); outline-offset: 6px; }
+.ball i {
+  position: absolute; left: calc(50% - 17px); top: calc(50% - 17px); width: 34px; height: 34px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, var(--accent) 0 3px, transparent 3.5px), var(--btn); box-shadow: var(--raise-sm);
+}
+#stage { cursor: grab; touch-action: none; }
+#stage.dragging { cursor: grabbing; }
+
 /* Schieberegler */
 .sliders { display: flex; flex-direction: column; gap: 22px; }
 .sl { display: flex; flex-direction: column; gap: 4px; }
@@ -238,6 +252,14 @@ dialog::backdrop { background: rgba(8, 9, 12, .72); }
 MORPH</textarea>
         <div class="chips" id="fontChips" role="group" aria-label="Schrift"></div>
         <div class="sliders" id="typeSliders"></div>
+      </section>
+
+      <section>
+        <h2 class="h">Position</h2>
+        <div class="ball" id="ball" tabindex="0" role="group" aria-label="Position der Schrift"><i id="puck"></i></div>
+        <div class="sliders" id="posSliders"></div>
+        <div class="row-actions"><button class="btn" id="centerBtn" type="button">Zentrieren</button></div>
+        <p class="hint" style="margin:0">Du kannst die Schrift auch direkt in der Vorschau ziehen. Doppeltippen zentriert sie.</p>
       </section>
 
       <section>
@@ -373,7 +395,7 @@ const ICONS = [
 const reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const state = {
-  text: 'XELO\nMORPH', font: 0, size: 1, track: 0.02,
+  text: 'XELO\nMORPH', font: 0, size: 1, track: 0.02, ox: 0, oy: 0,
   fx: 0, vals: defaults(), pal: 0, fmt: 0,
   col: { bg: '#0c0c0e', c1: '#efe9dc', c2: '#b7ab92', oc: '#b7ab92' },
   angle: 120, ow: 0, hollow: false, transp: false,
@@ -399,7 +421,7 @@ const FS = `precision highp float;
 uniform sampler2D u_tex; uniform vec2 u_res; uniform float u_time; uniform int u_fx;
 uniform vec4 u_p; uniform vec3 u_bg; uniform vec3 u_c1; uniform vec3 u_c2; uniform vec3 u_sc;
 uniform float u_ang; uniform float u_ow; uniform float u_hollow; uniform float u_transp; uniform float u_loop; uniform float u_solid;
-uniform float u_bgfx; uniform float u_bo; uniform vec3 u_bp; uniform vec2 u_bq; uniform vec3 u_ba; uniform vec3 u_bb; uniform float u_showbg; uniform float u_showtxt;
+uniform vec2 u_off; uniform float u_bgfx; uniform float u_bo; uniform vec3 u_bp; uniform vec2 u_bq; uniform vec3 u_ba; uniform vec3 u_bb; uniform float u_showbg; uniform float u_showtxt;
 varying vec2 v_uv;
 
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -409,6 +431,7 @@ float noise(vec2 p){
 }
 float fbm(vec2 p){ float a = .5, s = 0.; for (int i = 0; i < 4; i++){ s += a * noise(p); p *= 2.03; a *= .5; } return s; }
 float mask(vec2 uv){
+  uv -= u_off;
   if (uv.x < 0. || uv.x > 1. || uv.y < 0. || uv.y > 1.) return 0.;
   return texture2D(u_tex, uv).a;
 }
@@ -655,7 +678,7 @@ const loc = gl.getAttribLocation(prog, 'a');
 gl.enableVertexAttribArray(loc);
 gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
 const U = {};
-['u_tex', 'u_res', 'u_time', 'u_fx', 'u_p', 'u_bg', 'u_c1', 'u_c2', 'u_sc', 'u_ang', 'u_ow', 'u_hollow', 'u_transp', 'u_loop', 'u_solid', 'u_bgfx', 'u_bo', 'u_bp', 'u_bq', 'u_ba', 'u_bb', 'u_showbg', 'u_showtxt'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
+['u_tex', 'u_res', 'u_time', 'u_fx', 'u_p', 'u_bg', 'u_c1', 'u_c2', 'u_sc', 'u_ang', 'u_ow', 'u_hollow', 'u_transp', 'u_loop', 'u_solid', 'u_off', 'u_bgfx', 'u_bo', 'u_bp', 'u_bq', 'u_ba', 'u_bb', 'u_showbg', 'u_showtxt'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
 const texture = gl.createTexture();
 gl.bindTexture(gl.TEXTURE_2D, texture);
 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -722,13 +745,13 @@ function setFormat(i) {
 /* ---------- Partikel (Zersprengen, Punkte) ---------- */
 const PVS = `attribute vec2 a_t; attribute vec4 a_r;
 uniform vec2 u_res; uniform float u_e; uniform float u_time; uniform float u_kind; uniform float u_ps; uniform float u_ang;
-uniform vec4 u_p; uniform vec3 u_c1; uniform vec3 u_c2;
+uniform vec4 u_p; uniform vec3 u_c1; uniform vec3 u_c2; uniform vec2 u_off;
 varying vec3 v_col; varying float v_a; varying float v_rot;
 float h(float x){ return fract(sin(x * 91.3458) * 47453.5453); }
 void main(){
   float asp = u_res.x / u_res.y;
   vec2 k = vec2(asp, 1.);
-  vec2 p0 = (a_t - .5) * k;
+  vec2 p0 = (a_t - .5 + u_off) * k;
   vec2 p; float size; float rot = 0.; float al = 1.;
   float e = u_e;
   if (u_kind < .5) {
@@ -789,7 +812,7 @@ gl.bindAttribLocation(pprog, 0, 'a_t'); gl.bindAttribLocation(pprog, 1, 'a_r');
 gl.linkProgram(pprog);
 if (!gl.getProgramParameter(pprog, gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(pprog));
 const PU = {};
-['u_res', 'u_e', 'u_time', 'u_kind', 'u_ps', 'u_ang', 'u_p', 'u_c1', 'u_c2'].forEach(n => PU[n] = gl.getUniformLocation(pprog, n));
+['u_res', 'u_e', 'u_time', 'u_kind', 'u_ps', 'u_ang', 'u_p', 'u_c1', 'u_c2', 'u_off'].forEach(n => PU[n] = gl.getUniformLocation(pprog, n));
 const pbuf = gl.createBuffer();
 let pcount = 0, pDirty = true;
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -833,6 +856,7 @@ function drawParticles(e, v, C) {
   gl.uniform1f(PU.u_ps, cv.height / 900);
   gl.uniform1f(PU.u_ang, state.angle * Math.PI / 180);
   gl.uniform4f(PU.u_p, v[0], v[1], v[2], v[3]);
+  gl.uniform2f(PU.u_off, state.ox, -state.oy);
   gl.uniform3fv(PU.u_c1, hex(C.c1)); gl.uniform3fv(PU.u_c2, hex(C.c2));
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   gl.drawArrays(gl.POINTS, 0, pcount);
@@ -858,6 +882,7 @@ function render() {
   gl.uniform1f(U.u_transp, state.transp ? 1 : 0);
   const pfx = state.fx >= 4, e = pfx ? particleE() : 0;
   gl.uniform1f(U.u_loop, rec && rec.loop ? rec.secs : 0);
+  gl.uniform2f(U.u_off, state.ox, -state.oy);
   gl.uniform1f(U.u_bgfx, state.bgfx);
   const B = state.bgp[state.bgfx].length ? state.bgp[state.bgfx] : [.5, .5, .5, .5, .6, 1];
   gl.uniform3f(U.u_bp, B[0], B[2], B[4]);
@@ -904,6 +929,7 @@ function slider({ id, label, min, max, step, value, fmt, onInput }) {
   inp.addEventListener('input', () => { sync(); onInput(+inp.value); dirty = true; });
   sync();
   head.append(lab, out); wrap.append(head, inp);
+  wrap.setValue = v => { if (Math.abs(inp.value - v) > 1e-6) inp.value = v; sync(); };
   return wrap;
 }
 
@@ -1019,6 +1045,64 @@ $('resetBtn').addEventListener('click', () => {
   state.vals[state.fx] = defaults()[state.fx].slice();
   buildSliders(); dirty = true;
 });
+/* ---------- Position der Schrift ---------- */
+const posSl = {};
+const fmtSigned = v => (v > 0 ? '+' : '') + Math.round(v * 100) + ' %';
+function syncPos() {
+  const vx = state.ox / .5, vy = state.oy / .5, m = Math.hypot(vx, vy), f = m > 1 ? 1 / m : 1;
+  $('puck').style.transform = `translate(${vx * f * 68}px, ${vy * f * 68}px)`;
+  if (posSl.x) { posSl.x.setValue(state.ox); posSl.y.setValue(state.oy); }
+}
+function setPos(x, y) {
+  state.ox = Math.max(-.5, Math.min(.5, x)); state.oy = Math.max(-.5, Math.min(.5, y));
+  syncPos(); dirty = true;
+}
+function buildPos() {
+  posSl.x = slider({ id: 's-ox', label: 'Horizontal', min: -.5, max: .5, step: .005, value: state.ox, fmt: fmtSigned, onInput: v => setPos(v, state.oy) });
+  posSl.y = slider({ id: 's-oy', label: 'Vertikal', min: -.5, max: .5, step: .005, value: state.oy, fmt: fmtSigned, onInput: v => setPos(state.ox, v) });
+  $('posSliders').replaceChildren(posSl.x, posSl.y);
+  syncPos();
+}
+const ball = $('ball');
+let ballDrag = false;
+const fromBall = e => {
+  const r = ball.getBoundingClientRect();
+  let vx = (e.clientX - (r.left + r.width / 2)) / 68, vy = (e.clientY - (r.top + r.height / 2)) / 68;
+  const m = Math.hypot(vx, vy);
+  if (m > 1) { vx /= m; vy /= m; }
+  if (m < .05) { vx = 0; vy = 0; }
+  setPos(vx * .5, vy * .5);
+};
+ball.onpointerdown = e => { ballDrag = true; ball.setPointerCapture(e.pointerId); fromBall(e); };
+ball.onpointermove = e => { if (ballDrag) fromBall(e); };
+ball.onpointerup = ball.onpointercancel = () => { ballDrag = false; };
+ball.onkeydown = e => {
+  const st = e.shiftKey ? .05 : .01; let x = state.ox, y = state.oy;
+  if (e.key === 'ArrowLeft') x -= st; else if (e.key === 'ArrowRight') x += st;
+  else if (e.key === 'ArrowUp') y -= st; else if (e.key === 'ArrowDown') y += st;
+  else if (e.key === 'Home' || e.key === 'Escape') { x = 0; y = 0; } else return;
+  e.preventDefault(); setPos(x, y);
+};
+$('centerBtn').addEventListener('click', () => setPos(0, 0));
+/* Schrift direkt in der Vorschau ziehen; nahe der Mitte rastet sie ein */
+let stageDrag = null;
+cv.addEventListener('pointerdown', e => {
+  if (rec) return;
+  stageDrag = { x: e.clientX, y: e.clientY, ox: state.ox, oy: state.oy, w: cv.getBoundingClientRect().width, h: cv.getBoundingClientRect().height };
+  cv.setPointerCapture(e.pointerId); cv.classList.add('dragging');
+});
+cv.addEventListener('pointermove', e => {
+  if (!stageDrag) return;
+  let nx = stageDrag.ox + (e.clientX - stageDrag.x) / stageDrag.w, ny = stageDrag.oy + (e.clientY - stageDrag.y) / stageDrag.h;
+  if (Math.abs(nx) < .012) nx = 0;
+  if (Math.abs(ny) < .012) ny = 0;
+  setPos(nx, ny);
+});
+const endStageDrag = () => { stageDrag = null; cv.classList.remove('dragging'); };
+cv.addEventListener('pointerup', endStageDrag);
+cv.addEventListener('pointercancel', endStageDrag);
+cv.addEventListener('dblclick', () => setPos(0, 0));
+
 /* ---------- Farben ---------- */
 function applyColors() {
   const C = state.col;
@@ -1188,7 +1272,7 @@ buildChips($('fontChips'), FONTS, () => state.font, i => {
   state.font = i; drawText();
   document.fonts.load(`${FONTS[i].w} 48px ${FONTS[i].fam}`, state.text).then(drawText).catch(() => {});
 }, (b, f) => { b.style.fontFamily = f.fam; b.style.fontWeight = f.w; });
-buildTypeSliders(); buildFxGrid(); buildSliders(); buildSwatches(); buildColorSliders(); buildBg(); applyColors(); syncPlay();
+buildTypeSliders(); buildPos(); buildFxGrid(); buildSliders(); buildSwatches(); buildColorSliders(); buildBg(); applyColors(); syncPlay();
 setFormat(0);
 document.fonts.load(`${FONTS[0].w} 48px ${FONTS[0].fam}`, state.text)
   .then(() => document.fonts.ready).then(drawText).catch(() => {});
