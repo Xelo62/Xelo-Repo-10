@@ -259,10 +259,23 @@ MORPH</textarea>
       </section>
 
       <section>
+        <h2 class="h">Hintergrund</h2>
+        <div class="chips" id="bgChips" role="group" aria-label="Hintergrund-Animation"></div>
+        <div class="sliders" id="bgSliders" hidden></div>
+        <div class="cf" id="bgColors" hidden>
+          <label for="cBa">Einfärben</label>
+          <div class="cf-ctl">
+            <input type="color" id="cBa" aria-label="Hintergrund-Farbe 1">
+            <input type="color" id="cBb" aria-label="Hintergrund-Farbe 2">
+          </div>
+        </div>
+      </section>
+
+      <section>
         <h2 class="h">Farbe</h2>
         <div class="swatches" id="swatches" role="group" aria-label="Farbwelten"></div>
         <div class="cf">
-          <label for="cBg">Hintergrund</label>
+          <label for="cBg">Grundfarbe</label>
           <div class="cf-ctl">
             <input type="color" id="cBg">
             <label class="switch"><input type="checkbox" id="transp"><span>Transparent</span></label>
@@ -298,6 +311,7 @@ MORPH</textarea>
     </button>
   </div>
   <div class="chips" id="expMode" role="group" aria-label="Exportart"></div>
+  <div class="chips" id="expLayer" role="group" aria-label="Ebenen" style="margin-top:12px"></div>
   <p class="hint" id="expInfo"></p>
   <div id="expVideo" hidden>
     <div class="sliders" id="expDur"></div>
@@ -363,6 +377,7 @@ const state = {
   fx: 0, vals: defaults(), pal: 0, fmt: 0,
   col: { bg: '#0c0c0e', c1: '#efe9dc', c2: '#b7ab92', oc: '#b7ab92' },
   angle: 120, ow: 0, hollow: false, transp: false,
+  bgfx: 0, bgp: [[], [.5, .5, .5, .5, .6], [.5, .5, .5, .5, .6], [.5, .5, .5, .5, .6], [.5, .5, .5, .5, .6]], bga: '#b7ab92', bgb: '#efe9dc', layer: 0,
   playing: !reduced, t: 0,
 };
 let rec = null;
@@ -384,6 +399,7 @@ const FS = `precision highp float;
 uniform sampler2D u_tex; uniform vec2 u_res; uniform float u_time; uniform int u_fx;
 uniform vec4 u_p; uniform vec3 u_bg; uniform vec3 u_c1; uniform vec3 u_c2; uniform vec3 u_sc;
 uniform float u_ang; uniform float u_ow; uniform float u_hollow; uniform float u_transp; uniform float u_loop; uniform float u_solid;
+uniform float u_bgfx; uniform vec3 u_bp; uniform vec2 u_bq; uniform vec3 u_ba; uniform vec3 u_bb; uniform float u_showbg; uniform float u_showtxt;
 varying vec2 v_uv;
 
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -402,6 +418,121 @@ float sp(float s){
   float n = floor(s * u_loop / 6.2831853 + .5);
   if (s > .001) n = max(n, 1.);
   return n * 6.2831853 / u_loop;
+}
+
+vec2 hash2(vec2 p){ return vec2(hash(p), hash(p + 17.31)); }
+float sdSeg(vec2 p, vec2 a, vec2 b){ vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0., 1.); return length(pa - ba * h); }
+float bgI(){ return mix(.45, 1.5, u_bp.z); }
+
+/* 1 Punktfeld: Raster aus Punkten, das sich wie ein Tuch wellt */
+vec2 dfield(vec2 w, float ph){
+  float fm = mix(.6, 1.9, u_bq.y);
+  float am = mix(.03, .11, u_bq.y);
+  return vec2(sin(w.y * 2.6 * fm + ph + sin(w.x * 1.9 * fm + ph * 2.) * 1.4), sin(w.x * 2.2 * fm - ph + sin(w.y * 1.7 * fm - ph) * 1.2)) * am;
+}
+vec4 bgDots(vec2 p, float t){
+  float ph = t * sp(mix(.2, 2., u_bp.x));
+  float s = mix(.05, .022, u_bp.y);
+  vec2 ci = floor((p - dfield(p, ph)) / s);
+  float cov = 0.;
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 w = (ci + vec2(float(i), float(j))) * s;
+      float f = .5 + .5 * sin(w.x * 3.1 + w.y * 2.3 + ph * 2. + sin(w.y * 5. - ph) * 1.3);
+      float rad = s * mix(.14, .3, f) * mix(.5, 1.8, u_bq.x);
+      float r = length(p - (w + dfield(w, ph)));
+      cov = max(cov, (1. - smoothstep(rad * .6, rad, r)) * (.3 + .7 * f));
+    }
+  }
+  vec3 col = mix(u_ba, u_bb, clamp(p.y * .9 + .5, 0., 1.));
+  return vec4(col, clamp(cov * bgI(), 0., 1.));
+}
+
+/* 2 Netz: Knoten mit Linien in drei Tiefenebenen */
+vec2 np(vec2 id, float ph){
+  vec2 h = hash2(id);
+  float m = 1. + floor(h.x * 2.);
+  return id + .5 + mix(.1, .48, u_bq.y) * vec2(sin(ph * m + h.y * 6.2831853), cos(ph + h.x * 6.2831853));
+}
+float seg(vec2 g, vec2 a, vec2 b, float px){
+  float d = sdSeg(g, a, b);
+  float l = length(a - b);
+  return (1. - smoothstep(px * .3, px * 1.6, d)) * (1. - smoothstep(.55, 1.15, l));
+}
+float nodeG(vec2 g, vec2 n, float px){
+  float d = length(g - n);
+  return (1. - smoothstep(px * .8, px * 3.4, d)) + exp(-d * 9.) * .35;
+}
+vec2 netLayer(vec2 p, float ph, float scale, float seed, float soft){
+  vec2 g = p * scale + seed * 13.7;
+  vec2 id = floor(g);
+  float px = (scale / u_res.y) * soft * mix(.6, 2.5, u_bq.x);
+  vec2 a = np(id + vec2(-1., -1.), ph), b = np(id + vec2(0., -1.), ph), c = np(id + vec2(1., -1.), ph);
+  vec2 d = np(id + vec2(-1., 0.), ph), e = np(id, ph), f = np(id + vec2(1., 0.), ph);
+  vec2 q = np(id + vec2(-1., 1.), ph), h = np(id + vec2(0., 1.), ph), i = np(id + vec2(1., 1.), ph);
+  float ln = seg(g, e, a, px) + seg(g, e, b, px) + seg(g, e, c, px) + seg(g, e, d, px) + seg(g, e, f, px) + seg(g, e, q, px) + seg(g, e, h, px) + seg(g, e, i, px);
+  ln += seg(g, b, d, px) + seg(g, b, f, px) + seg(g, h, d, px) + seg(g, h, f, px);
+  float nd = nodeG(g, a, px) + nodeG(g, b, px) + nodeG(g, c, px) + nodeG(g, d, px) + nodeG(g, e, px) + nodeG(g, f, px) + nodeG(g, q, px) + nodeG(g, h, px) + nodeG(g, i, px);
+  return vec2(ln, nd);
+}
+vec4 bgNet(vec2 p, float t){
+  float ph = t * sp(mix(.15, 1.3, u_bp.x));
+  float sc = mix(3.2, 7., u_bp.y);
+  vec2 l1 = netLayer(p, ph, sc, 0., 1.);
+  vec2 l2 = netLayer(p + vec2(.3, .2), ph, sc * 1.7, 1., 3.5);
+  vec2 l3 = netLayer(p - vec2(.2, .1), ph, sc * .6, 2., 1.5);
+  float ln = l1.x * .9 + l2.x * .3 + l3.x * .5;
+  float nd = l1.y + l2.y * .4 + l3.y * .5;
+  float cl = (.5 + .5 * sin(p.x * 3. + ph + sin(p.y * 2. - ph) * 2.)) * (.5 + .5 * sin(p.y * 2.7 - ph * 2. + p.x)) * .09;
+  float a = ln * .5 + nd * .9 + cl;
+  vec3 col = mix(u_ba, u_bb, clamp(nd * .9 / (a + .001), 0., 1.));
+  return vec4(col, clamp(a * bgI(), 0., 1.));
+}
+
+/* 3 Lichtbalken: unscharfe senkrechte Streifen */
+vec4 bgBars(vec2 p, float t){
+  float ph = t * sp(mix(.15, 1.2, u_bp.x));
+  float asp = u_res.x / u_res.y;
+  vec3 acc = vec3(0.); float aa = 0.;
+  for (int i = 0; i < 22; i++) {
+    float fi = float(i);
+    float h1 = hash(vec2(fi, 1.7)), h2 = hash(vec2(fi, 3.1)), h3 = hash(vec2(fi, 7.7)), h4 = hash(vec2(fi, 9.3));
+    if (h4 > mix(.3, 1.05, u_bp.y)) continue;
+    float x = (h1 - .5) * asp * 1.1 + mix(.01, .25, u_bq.y) * sin(ph * (1. + floor(h2 * 2.)) + h3 * 6.2831853);
+    float w = mix(.003, .055, h2 * h2) * mix(.5, 2., u_bq.x);
+    float yc = (h3 - .5) * .8 + mix(.05, .5, u_bq.y) * sin(ph * (1. + floor(h4 * 3.)) + h1 * 6.2831853);
+    float hl = mix(.12, 1., 1. - h2);
+    float dx = (p.x - x) / w, dy = (p.y - yc) / hl;
+    float v = exp(-dx * dx) * exp(-dy * dy) * mix(.5, 1., h3);
+    vec3 col = mix(u_ba, u_bb, h2);
+    if (h3 > .82) col = col.gbr;
+    acc += col * v; aa += v;
+  }
+  return vec4(acc / max(aa, .001), clamp(aa * bgI(), 0., 1.));
+}
+
+/* 4 Kugeln: überlappende Glaskugeln mit leuchtendem Rand */
+vec4 bgSpheres(vec2 p, float t){
+  float ph = t * sp(mix(.12, 1., u_bp.x));
+  vec3 acc = vec3(0.); float aa = 0.;
+  for (int i = 0; i < 5; i++) {
+    float fi = float(i);
+    if (hash(vec2(fi, 2.9)) > mix(.25, 1.05, u_bp.y)) continue;
+    float h = hash(vec2(fi, 4.2)), h2 = hash(vec2(fi, 8.1));
+    float R = mix(.12, .27, h) * mix(.5, 1.6, u_bq.x);
+    vec2 c = vec2((fi - 2.) * .2 + mix(.02, .2, u_bq.y) * sin(ph * (1. + floor(h * 2.)) + fi * 1.3), mix(.05, .3, u_bq.y) * sin(ph * (1. + floor(h2 * 2.)) + fi * 1.9));
+    vec2 q = (p - c) / R;
+    float d = length(q);
+    float ring = (1. - smoothstep(0., .035, abs(d - 1.))) * .9;
+    float rim = smoothstep(.55, 1., d) * (1. - smoothstep(1., 1.03, d)) * .3;
+    float body = (1. - smoothstep(0., 1., d)) * .16;
+    vec2 off = q - vec2(0., .3 * sin(ph + fi * 1.7));
+    float core = exp(-dot(off, off) * 4.5) * .55 * (.55 + .45 * sin(ph * (1. + floor(h2 * 2.)) + fi * 2.1));
+    float halo = exp(-max(d - 1., 0.) * 6.) * .1 * step(1., d);
+    float v = ring + rim + body + core + halo;
+    acc += mix(u_ba, u_bb, h) * v; aa += v;
+  }
+  return vec4(acc / max(aa, .001), clamp(aa * bgI(), 0., 1.));
 }
 
 void main(){
@@ -479,17 +610,24 @@ void main(){
   }
   sA *= u_solid;
 
-  float keep = (1. - u_hollow) * u_solid;
+  float keep = (1. - u_hollow) * u_solid * u_showtxt;
   float fr = mr * keep, fg = mg * keep, fb = mb * keep;
-  vec3 base = u_transp > .5 ? mix(tc, u_sc, step(.001, sA)) : u_bg;
-  vec3 col = vec3(mix(base.r, tc.r, fr), mix(base.g, tc.g, fg), mix(base.b, tc.b, fb));
-  col = mix(col, u_sc, sA);
-  if (u_transp > .5) {
-    float al = max(max(fr, max(fg, fb)), sA);
-    gl_FragColor = vec4(col * al, al);
-  } else {
-    gl_FragColor = vec4(col, 1.);
+  sA *= u_showtxt;
+  vec4 dst = u_transp > .5 ? vec4(0.) : vec4(u_bg, 1.);
+  if (u_showbg > .5 && u_bgfx > .5) {
+    vec4 b;
+    if (u_bgfx < 1.5) b = bgDots(p, t);
+    else if (u_bgfx < 2.5) b = bgNet(p, t);
+    else if (u_bgfx < 3.5) b = bgBars(p, t);
+    else b = bgSpheres(p, t);
+    dst = vec4(b.rgb * b.a, b.a) + dst * (1. - b.a);
   }
+  dst.rgb = tc * vec3(fr, fg, fb) + dst.rgb * (1. - vec3(fr, fg, fb));
+  float fa = max(fr, max(fg, fb));
+  dst.a = fa + dst.a * (1. - fa);
+  dst.rgb = u_sc * sA + dst.rgb * (1. - sA);
+  dst.a = sA + dst.a * (1. - sA);
+  gl_FragColor = dst;
 }`;
 
 function compile(type, src) {
@@ -512,7 +650,7 @@ const loc = gl.getAttribLocation(prog, 'a');
 gl.enableVertexAttribArray(loc);
 gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
 const U = {};
-['u_tex', 'u_res', 'u_time', 'u_fx', 'u_p', 'u_bg', 'u_c1', 'u_c2', 'u_sc', 'u_ang', 'u_ow', 'u_hollow', 'u_transp', 'u_loop', 'u_solid'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
+['u_tex', 'u_res', 'u_time', 'u_fx', 'u_p', 'u_bg', 'u_c1', 'u_c2', 'u_sc', 'u_ang', 'u_ow', 'u_hollow', 'u_transp', 'u_loop', 'u_solid', 'u_bgfx', 'u_bp', 'u_bq', 'u_ba', 'u_bb', 'u_showbg', 'u_showtxt'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
 const texture = gl.createTexture();
 gl.bindTexture(gl.TEXTURE_2D, texture);
 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -715,11 +853,19 @@ function render() {
   gl.uniform1f(U.u_transp, state.transp ? 1 : 0);
   const pfx = state.fx >= 4, e = pfx ? particleE() : 0;
   gl.uniform1f(U.u_loop, rec && rec.loop ? rec.secs : 0);
+  gl.uniform1f(U.u_bgfx, state.bgfx);
+  const B = state.bgp[state.bgfx].length ? state.bgp[state.bgfx] : [.5, .5, .5, .5, .6];
+  gl.uniform3f(U.u_bp, B[0], B[2], B[4]);
+  gl.uniform2f(U.u_bq, B[1], B[3]);
+  gl.uniform3fv(U.u_ba, hex(state.bga));
+  gl.uniform3fv(U.u_bb, hex(state.bgb));
+  gl.uniform1f(U.u_showbg, state.layer !== 1 ? 1 : 0);
+  gl.uniform1f(U.u_showtxt, state.layer !== 2 ? 1 : 0);
   gl.uniform1f(U.u_solid, !pfx ? 1 : state.fx === 4 ? 1 - smooth(0, .05, e) : smooth(.93, 1, e));
   gl.bindBuffer(gl.ARRAY_BUFFER, buf);
   gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
-  if (pfx) drawParticles(e, v, C);
+  if (pfx && state.layer !== 2) drawParticles(e, v, C);
 }
 let last = performance.now();
 function frame(now) {
@@ -871,6 +1017,7 @@ $('resetBtn').addEventListener('click', () => {
 function applyColors() {
   const C = state.col;
   $('cBg').value = C.bg; $('cC1').value = C.c1; $('cC2').value = C.c2; $('cOc').value = C.oc;
+  $('cBa').value = state.bga; $('cBb').value = state.bgb;
   $('transp').checked = state.transp; $('hollow').checked = state.hollow;
   $('cBg').style.opacity = state.transp ? .35 : 1;
   cv.classList.toggle('checker', state.transp);
@@ -879,6 +1026,7 @@ function applyColors() {
 function applyPalette(i) {
   const p = PALETTES[i];
   state.pal = i; state.col = { bg: p.bg, c1: p.c1, c2: p.c2, oc: p.c2 };
+  state.bga = p.c2; state.bgb = p.c1;
   applyColors(); buildSwatches();
 }
 function buildColorSliders() {
@@ -894,6 +1042,31 @@ $('hollow').addEventListener('change', e => {
   dirty = true;
 });
 $('keyBtn').addEventListener('click', () => { state.col.bg = '#00ff00'; state.transp = false; state.pal = -1; applyColors(); buildSwatches(); });
+
+/* ---------- Hintergrund-Animation ---------- */
+const BG_NAMES = ['Keiner', 'Punktfeld', 'Netz', 'Lichtbalken', 'Kugeln'];
+function syncBg() { const on = state.bgfx > 0; $('bgSliders').hidden = !on; $('bgColors').hidden = !on; }
+const BG_LABELS = [
+  [],
+  ['Tempo', 'Punktgröße', 'Dichte', 'Wellenstärke', 'Helligkeit'],
+  ['Tempo', 'Liniendicke', 'Dichte', 'Schwebebewegung', 'Helligkeit'],
+  ['Tempo', 'Breite', 'Anzahl', 'Schwingung', 'Helligkeit'],
+  ['Tempo', 'Größe', 'Anzahl', 'Schwebebewegung', 'Helligkeit'],
+];
+function buildBgSliders() {
+  const i0 = state.bgfx;
+  if (!i0) { $('bgSliders').replaceChildren(); return; }
+  $('bgSliders').replaceChildren(...BG_LABELS[i0].map((label, i) => slider({
+    id: 'bg' + i, label, min: 0, max: 1, step: .001, value: state.bgp[i0][i], fmt: fmtPct, onInput: v => { state.bgp[i0][i] = v; },
+  })));
+}
+function buildBg() {
+  buildChips($('bgChips'), BG_NAMES.map(label => ({ label })), () => state.bgfx, i => { state.bgfx = i; buildBgSliders(); syncBg(); dirty = true; });
+  buildBgSliders();
+  syncBg();
+}
+$('cBa').addEventListener('input', e => { state.bga = e.target.value; dirty = true; });
+$('cBb').addEventListener('input', e => { state.bgb = e.target.value; dirty = true; });
 
 /* ---------- Export ---------- */
 const dlg = $('saveDlg'), res = $('expResult');
@@ -925,6 +1098,7 @@ function stopRec(cancel) {
 function startRec() {
   const msg = $('expMsg');
   if (rec) { stopRec(true); return; }
+  if (state.layer === 2 && !state.bgfx) { msg.textContent = 'Wähle zuerst unter »Hintergrund« eine Animation.'; return; }
   const mime = pickMime();
   if (!mime) { msg.textContent = 'Dieser Browser kann kein Video aufnehmen. Am Mac funktioniert Chrome.'; return; }
   let r;
@@ -948,9 +1122,18 @@ function startRec() {
   r.start();
   $('recBtn').textContent = 'Abbrechen';
 }
+function buildLayerChips() {
+  buildChips($('expLayer'), [{ label: 'Text + Hintergrund' }, { label: 'Nur Text' }, { label: 'Nur Hintergrund' }], () => state.layer, i => {
+    state.layer = i; dirty = true;
+    if (mode === 0) showPng(); else res.replaceChildren();
+    refreshExport();
+  });
+}
 function refreshExport() {
-  $('expInfo').textContent = 'Hintergrund: ' + (state.transp ? 'transparent' : state.col.bg.toUpperCase()) +
-    (state.transp && mode === 1 ? '. Transparentes Video gibt es nur als WebM in Chrome. Sonst hilft »Key-Grün als Hintergrund«.' : '');
+  let t = 'Grundfarbe: ' + (state.transp ? 'transparent' : state.col.bg.toUpperCase());
+  if (state.transp && mode === 1) t += '. Transparentes Video gibt es nur als WebM in Chrome. Sonst hilft »Key-Grün als Hintergrund«.';
+  if (state.layer === 2 && !state.bgfx) t += '. Wähle zuerst unter »Hintergrund« eine Animation.';
+  $('expInfo').textContent = t;
 }
 buildChips($('expMode'), [{ label: 'Bild (PNG)' }, { label: 'Video' }], () => mode, i => {
   mode = i; $('expVideo').hidden = i === 0;
@@ -966,12 +1149,13 @@ $('saveBtn').addEventListener('click', () => {
     if (i === 0) showPng(); else res.replaceChildren();
     refreshExport();
   });
+  state.layer = 0; buildLayerChips();
   showPng(); refreshExport();
   if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
 });
 $('dlgClose').addEventListener('click', () => dlg.close ? dlg.close() : dlg.removeAttribute('open'));
 dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
-dlg.addEventListener('close', () => stopRec(true));
+dlg.addEventListener('close', () => { stopRec(true); state.layer = 0; dirty = true; });
 
 /* ---------- Start ---------- */
 buildChips($('formatChips'), FORMATS, () => state.fmt, setFormat);
@@ -979,7 +1163,7 @@ buildChips($('fontChips'), FONTS, () => state.font, i => {
   state.font = i; drawText();
   document.fonts.load(`${FONTS[i].w} 48px ${FONTS[i].fam}`, state.text).then(drawText).catch(() => {});
 }, (b, f) => { b.style.fontFamily = f.fam; b.style.fontWeight = f.w; });
-buildTypeSliders(); buildFxGrid(); buildSliders(); buildSwatches(); buildColorSliders(); applyColors(); syncPlay();
+buildTypeSliders(); buildFxGrid(); buildSliders(); buildSwatches(); buildColorSliders(); buildBg(); applyColors(); syncPlay();
 setFormat(0);
 document.fonts.load(`${FONTS[0].w} 48px ${FONTS[0].fam}`, state.text)
   .then(() => document.fonts.ready).then(drawText).catch(() => {});
