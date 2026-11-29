@@ -136,6 +136,29 @@ input[type=range]:focus-visible::-moz-range-thumb { outline: 2px solid var(--acc
 .sw i { display: block; width: 18px; height: 18px; border-radius: 50%; }
 .sw[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 3px var(--bg), 0 0 0 4px var(--accent); }
 
+[hidden] { display: none !important; }
+.cf { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.cf > label { font: 400 15px/1 var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--fg-dim); }
+.cf-ctl { display: flex; align-items: center; gap: 12px; }
+input[type=color] { -webkit-appearance: none; appearance: none; width: 44px; height: 36px; padding: 0; border: 1px solid var(--line-strong); border-radius: 6px; background: transparent; cursor: pointer; }
+input[type=color]::-webkit-color-swatch-wrapper { padding: 3px; }
+input[type=color]::-webkit-color-swatch { border: 0; border-radius: 3px; }
+input[type=color]::-moz-color-swatch { border: 0; border-radius: 3px; }
+.switch { display: inline-flex; align-items: center; gap: 10px; min-height: 40px; font-size: 14px; color: var(--fg-dim); cursor: pointer; }
+.switch input { -webkit-appearance: none; appearance: none; width: 34px; height: 20px; margin: 0; border-radius: 10px; background: var(--line-strong); position: relative; cursor: pointer; transition: background-color .15s; }
+.switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--fg); transition: transform .15s; }
+.switch input:checked { background: var(--accent); }
+.switch input:checked::after { transform: translateX(14px); background: var(--accent-ink); }
+.switch:has(input:checked) { color: var(--fg); }
+#stage.checker, .result .checker { background: conic-gradient(#1c1c22 25%, #28282f 0 50%, #1c1c22 0 75%, #28282f 0) 0 0 / 24px 24px; }
+#expVideo { display: flex; flex-direction: column; gap: 16px; margin-top: 16px; }
+.prog { height: 2px; border-radius: 2px; background: var(--line-strong); overflow: hidden; }
+.prog i { display: block; height: 100%; width: var(--w, 0%); background: var(--accent); }
+.result { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; margin-top: 16px; }
+.result img, .result video { display: block; width: 100%; height: auto; border-radius: 4px; border: 1px solid var(--line); }
+.result a.btn { text-decoration: none; color: var(--fg); }
+dialog .chips { margin-top: 0; }
+
 /* Speichern-Fenster */
 dialog { background: var(--surface); color: var(--fg); border: 1px solid var(--line-strong); border-radius: 10px; padding: 24px; width: min(92vw, 600px); max-height: 92dvh; overflow: auto; }
 dialog::backdrop { background: rgba(5, 5, 7, .72); }
@@ -169,7 +192,7 @@ dialog img { display: block; width: 100%; height: auto; border-radius: 4px; bord
     <h1 class="mark">Xelo <span>Morph</span></h1>
     <button class="btn primary" id="saveBtn" type="button">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8M4.5 7 8 10.5 11.5 7M2.5 13.5h11"/></svg>
-      Bild speichern
+      Exportieren
     </button>
   </header>
 
@@ -210,7 +233,31 @@ MORPH</textarea>
 
       <section>
         <h2 class="h">Farbe</h2>
-        <div class="swatches" id="swatches" role="group" aria-label="Farbe"></div>
+        <div class="swatches" id="swatches" role="group" aria-label="Farbwelten"></div>
+        <div class="cf">
+          <label for="cBg">Hintergrund</label>
+          <div class="cf-ctl">
+            <input type="color" id="cBg">
+            <label class="switch"><input type="checkbox" id="transp"><span>Transparent</span></label>
+          </div>
+        </div>
+        <div class="cf">
+          <label for="cC1">Schrift</label>
+          <div class="cf-ctl">
+            <input type="color" id="cC1" aria-label="Schriftfarbe Anfang">
+            <input type="color" id="cC2" aria-label="Schriftfarbe Ende">
+          </div>
+        </div>
+        <div class="sliders" id="gradSlider"></div>
+        <div class="cf">
+          <label for="cOc">Kontur</label>
+          <div class="cf-ctl">
+            <input type="color" id="cOc">
+            <label class="switch"><input type="checkbox" id="hollow"><span>Nur Kontur</span></label>
+          </div>
+        </div>
+        <div class="sliders" id="outSlider"></div>
+        <div class="row-actions"><button class="btn" id="keyBtn" type="button">Key-Grün als Hintergrund</button></div>
       </section>
     </aside>
   </main>
@@ -218,13 +265,21 @@ MORPH</textarea>
 
 <dialog id="saveDlg" aria-labelledby="saveTitle">
   <div class="dlg-head">
-    <h2 id="saveTitle">Bild speichern</h2>
+    <h2 id="saveTitle">Exportieren</h2>
     <button class="icon-btn" id="dlgClose" type="button" title="Schließen" aria-label="Schließen">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>
     </button>
   </div>
-  <img id="saveImg" alt="Fertiges Bild als PNG">
-  <p class="hint">iPhone: Bild gedrückt halten und »Zu Fotos hinzufügen« wählen. Mac: Rechtsklick auf das Bild und »Bild sichern unter«.</p>
+  <div class="chips" id="expMode" role="group" aria-label="Exportart"></div>
+  <p class="hint" id="expInfo"></p>
+  <div id="expVideo" hidden>
+    <div class="chips" id="expDur" role="group" aria-label="Dauer"></div>
+    <div class="row-actions"><button class="btn primary" id="recBtn" type="button">Aufnehmen</button></div>
+    <div class="prog" id="prog"><i></i></div>
+    <p class="hint" id="expMsg"></p>
+  </div>
+  <div class="result" id="expResult"></div>
+  <p class="hint">Der Knopf »Datei laden« funktioniert, wenn du die App lokal öffnest. In der Vorschau im Browser hilft Gedrückthalten auf iPhone oder Rechtsklick am Mac.</p>
 </dialog>
 
 <script>
@@ -251,6 +306,9 @@ const PALETTES = [
   { name: 'Eis',     bg: '#080b10', c1: '#e8f3ff', c2: '#74a9e6' },
   { name: 'Glut',    bg: '#0d0807', c1: '#ffdcc4', c2: '#ff6a3d' },
   { name: 'Papier',  bg: '#ebe7de', c1: '#141416', c2: '#141416' },
+  { name: 'Sunset',  bg: '#12070b', c1: '#ffb347', c2: '#ff2e63' },
+  { name: 'Aqua',    bg: '#061219', c1: '#7af5d8', c2: '#3b82f6' },
+  { name: 'Orchidee', bg: '#0f0a18', c1: '#f7b2ff', c2: '#7c5cff' },
 ].map(p => ({ ...p, rbg: hex(p.bg), r1: hex(p.c1), r2: hex(p.c2) }));
 const FX = [
   { name: 'Welle',    tag: 'elegant',       params: [['Stärke', .28], ['Dichte', .35], ['Tempo', .35], ['Richtung', 0, 'deg']] },
@@ -264,8 +322,11 @@ const reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce
 const state = {
   text: 'XELO\nMORPH', font: 0, size: 1, track: 0.02,
   fx: 0, vals: defaults(), pal: 0, fmt: 0,
+  col: { bg: '#0c0c0e', c1: '#efe9dc', c2: '#b7ab92', oc: '#b7ab92' },
+  angle: 120, ow: 0, hollow: false, transp: false,
   playing: !reduced, t: 0,
 };
+let rec = null;
 
 /* ---------- Elemente ---------- */
 const $ = id => document.getElementById(id);
@@ -282,7 +343,8 @@ void main(){ v_uv = a * .5 + .5; gl_Position = vec4(a, 0., 1.); }`;
 
 const FS = `precision highp float;
 uniform sampler2D u_tex; uniform vec2 u_res; uniform float u_time; uniform int u_fx;
-uniform vec4 u_p; uniform vec3 u_bg; uniform vec3 u_c1; uniform vec3 u_c2;
+uniform vec4 u_p; uniform vec3 u_bg; uniform vec3 u_c1; uniform vec3 u_c2; uniform vec3 u_sc;
+uniform float u_ang; uniform float u_ow; uniform float u_hollow; uniform float u_transp;
 varying vec2 v_uv;
 
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -346,9 +408,36 @@ void main(){
   float mr = mask(suv + vec2(ab, 0.));
   float mg = mask(suv);
   float mb = mask(suv - vec2(ab, 0.));
-  vec3 tc = mix(u_c1, u_c2, clamp(uv.x * .6 + (1. - uv.y) * .4, 0., 1.));
-  vec3 col = vec3(mix(u_bg.r, tc.r, mr), mix(u_bg.g, tc.g, mg), mix(u_bg.b, tc.b, mb));
-  gl_FragColor = vec4(col, 1.);
+
+  // Verlauf (Winkel wie in CSS: 90° = links nach rechts, 180° = oben nach unten)
+  vec2 gd = vec2(sin(u_ang), -cos(u_ang));
+  float ext = abs(gd.x) * asp + abs(gd.y);
+  vec3 tc = mix(u_c1, u_c2, clamp(dot(p, gd) / ext + .5, 0., 1.));
+
+  // Kontur aus 12 Messpunkten um den Rand
+  float sA = 0.;
+  if (u_ow > .001) {
+    float r = u_ow * .025;
+    float dil = mg, ero = mg;
+    for (int i = 0; i < 12; i++) {
+      float a = float(i) * .5235988;
+      float m = mask(suv + vec2(cos(a), sin(a)) * r / k);
+      dil = max(dil, m); ero = min(ero, m);
+    }
+    sA = u_hollow > .5 ? clamp(dil - ero, 0., 1.) : clamp(dil - mg, 0., 1.);
+  }
+
+  float keep = 1. - u_hollow;
+  float fr = mr * keep, fg = mg * keep, fb = mb * keep;
+  vec3 base = u_transp > .5 ? mix(tc, u_sc, step(.001, sA)) : u_bg;
+  vec3 col = vec3(mix(base.r, tc.r, fr), mix(base.g, tc.g, fg), mix(base.b, tc.b, fb));
+  col = mix(col, u_sc, sA);
+  if (u_transp > .5) {
+    float al = max(max(fr, max(fg, fb)), sA);
+    gl_FragColor = vec4(col * al, al);
+  } else {
+    gl_FragColor = vec4(col, 1.);
+  }
 }`;
 
 function compile(type, src) {
@@ -370,7 +459,7 @@ const loc = gl.getAttribLocation(prog, 'a');
 gl.enableVertexAttribArray(loc);
 gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
 const U = {};
-['u_tex', 'u_res', 'u_time', 'u_fx', 'u_p', 'u_bg', 'u_c1', 'u_c2'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
+['u_tex', 'u_res', 'u_time', 'u_fx', 'u_p', 'u_bg', 'u_c1', 'u_c2', 'u_sc', 'u_ang', 'u_ow', 'u_hollow', 'u_transp'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
 const texture = gl.createTexture();
 gl.bindTexture(gl.TEXTURE_2D, texture);
 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -436,20 +525,30 @@ function setFormat(i) {
 
 /* ---------- Rendern ---------- */
 function render() {
-  const v = state.vals[state.fx], P = PALETTES[state.pal];
+  const v = state.vals[state.fx], C = state.col;
   gl.uniform2f(U.u_res, cv.width, cv.height);
   gl.uniform1f(U.u_time, state.t);
   gl.uniform1i(U.u_fx, state.fx);
   gl.uniform4f(U.u_p, v[0], v[1], v[2], v[3]);
-  gl.uniform3fv(U.u_bg, P.rbg);
-  gl.uniform3fv(U.u_c1, P.r1);
-  gl.uniform3fv(U.u_c2, P.r2);
+  gl.uniform3fv(U.u_bg, hex(C.bg));
+  gl.uniform3fv(U.u_c1, hex(C.c1));
+  gl.uniform3fv(U.u_c2, hex(C.c2));
+  gl.uniform3fv(U.u_sc, hex(C.oc));
+  gl.uniform1f(U.u_ang, state.angle * Math.PI / 180);
+  gl.uniform1f(U.u_ow, state.ow);
+  gl.uniform1f(U.u_hollow, state.hollow ? 1 : 0);
+  gl.uniform1f(U.u_transp, state.transp ? 1 : 0);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
-  if (state.playing) { state.t += dt; dirty = true; }
+  if (rec) {
+    const el = (now - rec.start) / 1000;
+    state.t = el; dirty = true;
+    $('prog').firstElementChild.style.setProperty('--w', Math.min(100, el / rec.secs * 100) + '%');
+    if (el >= rec.secs && !rec.stopping) { rec.stopping = true; rec.r.stop(); }
+  } else if (state.playing) { state.t += dt; dirty = true; }
   if (dirty) { render(); dirty = false; }
   requestAnimationFrame(frame);
 }
@@ -520,7 +619,7 @@ function buildSwatches() {
     b.title = p.name; b.setAttribute('aria-label', p.name); b.setAttribute('aria-pressed', i === state.pal);
     b.style.background = p.bg;
     b.innerHTML = `<i style="background:linear-gradient(135deg, ${p.c1}, ${p.c2})"></i>`;
-    b.addEventListener('click', () => { state.pal = i; buildSwatches(); dirty = true; });
+    b.addEventListener('click', () => applyPalette(i));
     box.append(b);
   });
 }
@@ -550,14 +649,111 @@ $('resetBtn').addEventListener('click', () => {
   state.vals[state.fx] = defaults()[state.fx].slice();
   buildSliders(); dirty = true;
 });
-const dlg = $('saveDlg');
+/* ---------- Farben ---------- */
+function applyColors() {
+  const C = state.col;
+  $('cBg').value = C.bg; $('cC1').value = C.c1; $('cC2').value = C.c2; $('cOc').value = C.oc;
+  $('transp').checked = state.transp; $('hollow').checked = state.hollow;
+  $('cBg').style.opacity = state.transp ? .35 : 1;
+  cv.classList.toggle('checker', state.transp);
+  dirty = true;
+}
+function applyPalette(i) {
+  const p = PALETTES[i];
+  state.pal = i; state.col = { bg: p.bg, c1: p.c1, c2: p.c2, oc: p.c2 };
+  applyColors(); buildSwatches();
+}
+function buildColorSliders() {
+  $('gradSlider').replaceChildren(slider({ id: 's-ang', label: 'Verlaufswinkel', min: 0, max: 360, step: 1, value: state.angle, fmt: v => v + '°', onInput: v => { state.angle = v; } }));
+  $('outSlider').replaceChildren(slider({ id: 's-ow', label: 'Konturstärke', min: 0, max: 1, step: .01, value: state.ow, fmt: fmtPct, onInput: v => { state.ow = v; } }));
+}
+[['cBg', 'bg'], ['cC1', 'c1'], ['cC2', 'c2'], ['cOc', 'oc']].forEach(([id, k]) =>
+  $(id).addEventListener('input', e => { state.col[k] = e.target.value; state.pal = -1; buildSwatches(); dirty = true; }));
+$('transp').addEventListener('change', e => { state.transp = e.target.checked; applyColors(); });
+$('hollow').addEventListener('change', e => {
+  state.hollow = e.target.checked;
+  if (state.hollow && state.ow < .05) { state.ow = .25; buildColorSliders(); }
+  dirty = true;
+});
+$('keyBtn').addEventListener('click', () => { state.col.bg = '#00ff00'; state.transp = false; state.pal = -1; applyColors(); buildSwatches(); });
+
+/* ---------- Export ---------- */
+const dlg = $('saveDlg'), res = $('expResult');
+let mode = 0, secs = 5;
+function setResult(kind, url, ext) {
+  res.replaceChildren();
+  const el = document.createElement(kind);
+  el.src = url;
+  if (state.transp) el.className = 'checker';
+  if (kind === 'img') el.alt = 'Fertiges Bild';
+  else Object.assign(el, { controls: true, loop: true, muted: true, autoplay: true, playsInline: true });
+  const a = document.createElement('a');
+  a.className = 'btn'; a.href = url; a.download = 'xelo-morph.' + ext; a.textContent = 'Datei laden';
+  res.append(el, a);
+}
+function showPng() { render(); setResult('img', cv.toDataURL('image/png'), 'png'); }
+function pickMime() {
+  if (!window.MediaRecorder || !cv.captureStream) return null;
+  const list = state.transp
+    ? ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']
+    : ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+  return list.find(t => MediaRecorder.isTypeSupported(t)) || null;
+}
+function stopRec(cancel) {
+  if (!rec) return;
+  rec.cancel = !!cancel;
+  if (!rec.stopping) { rec.stopping = true; rec.r.stop(); }
+}
+function startRec() {
+  const msg = $('expMsg');
+  if (rec) { stopRec(true); return; }
+  const mime = pickMime();
+  if (!mime) { msg.textContent = 'Dieser Browser kann kein Video aufnehmen. Am Mac funktioniert Chrome.'; return; }
+  let r;
+  try { r = new MediaRecorder(cv.captureStream(30), { mimeType: mime, videoBitsPerSecond: 14e6 }); }
+  catch (e) { msg.textContent = 'Die Aufnahme konnte nicht starten.'; return; }
+  const chunks = [], wasPlaying = state.playing;
+  r.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  r.onstop = () => {
+    const cancelled = rec && rec.cancel;
+    rec = null; state.playing = wasPlaying; syncPlay();
+    $('prog').firstElementChild.style.setProperty('--w', '0%');
+    $('recBtn').textContent = 'Neu aufnehmen';
+    if (cancelled) { msg.textContent = ''; return; }
+    const type = mime.split(';')[0];
+    setResult('video', URL.createObjectURL(new Blob(chunks, { type })), type === 'video/mp4' ? 'mp4' : 'webm');
+    msg.textContent = '';
+  };
+  res.replaceChildren(); msg.textContent = '';
+  state.playing = true; syncPlay();
+  rec = { r, secs, start: performance.now(), stopping: false, cancel: false };
+  r.start();
+  $('recBtn').textContent = 'Abbrechen';
+}
+function refreshExport() {
+  $('expInfo').textContent = 'Hintergrund: ' + (state.transp ? 'transparent' : state.col.bg.toUpperCase()) +
+    (state.transp && mode === 1 ? '. Transparentes Video gibt es nur als WebM in Chrome. Sonst hilft »Key-Grün als Hintergrund«.' : '');
+}
+buildChips($('expMode'), [{ label: 'Bild (PNG)' }, { label: 'Video' }], () => mode, i => {
+  mode = i; $('expVideo').hidden = i === 0;
+  if (i === 0) showPng(); else res.replaceChildren();
+  refreshExport();
+});
+buildChips($('expDur'), [{ label: '3 s', v: 3 }, { label: '5 s', v: 5 }, { label: '10 s', v: 10 }], () => [3, 5, 10].indexOf(secs), i => { secs = [3, 5, 10][i]; });
+$('recBtn').addEventListener('click', startRec);
 $('saveBtn').addEventListener('click', () => {
-  render();
-  $('saveImg').src = cv.toDataURL('image/png');
+  mode = 0; $('expVideo').hidden = true;
+  buildChips($('expMode'), [{ label: 'Bild (PNG)' }, { label: 'Video' }], () => mode, i => {
+    mode = i; $('expVideo').hidden = i === 0;
+    if (i === 0) showPng(); else res.replaceChildren();
+    refreshExport();
+  });
+  showPng(); refreshExport();
   if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
 });
 $('dlgClose').addEventListener('click', () => dlg.close ? dlg.close() : dlg.removeAttribute('open'));
 dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+dlg.addEventListener('close', () => stopRec(true));
 
 /* ---------- Start ---------- */
 buildChips($('formatChips'), FORMATS, () => state.fmt, setFormat);
@@ -565,7 +761,7 @@ buildChips($('fontChips'), FONTS, () => state.font, i => {
   state.font = i; drawText();
   document.fonts.load(`${FONTS[i].w} 48px ${FONTS[i].fam}`, state.text).then(drawText).catch(() => {});
 }, (b, f) => { b.style.fontFamily = f.fam; b.style.fontWeight = f.w; });
-buildTypeSliders(); buildFxGrid(); buildSliders(); buildSwatches(); syncPlay();
+buildTypeSliders(); buildFxGrid(); buildSliders(); buildSwatches(); buildColorSliders(); applyColors(); syncPlay();
 setFormat(0);
 document.fonts.load(`${FONTS[0].w} 48px ${FONTS[0].fam}`, state.text)
   .then(() => document.fonts.ready).then(drawText).catch(() => {});
