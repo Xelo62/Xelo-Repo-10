@@ -1,0 +1,576 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>XELO MORPH</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Economica:wght@400;700&family=Roboto:wght@400;500;900&family=Bodoni+Moda:wght@700&family=Archivo+Black&family=Syne:wght@800&display=swap">
+<style>
+/* Layout: Bühne links (auf dem Handy oben, angeheftet), Reglerspalte rechts. Eine dunkle Welt, wenig Chrome. */
+:root {
+  --bg: #0d0d10;
+  --surface: #141418;
+  --surface-2: #1b1b21;
+  --line: #25252d;
+  --line-strong: #373741;
+  --fg: #ebe8e1;
+  --fg-dim: #908f9a;
+  --accent: #d6c18f;
+  --accent-ink: #17140c;
+  --display: "Economica", "Roboto Condensed", system-ui, sans-serif;
+  --body: "Roboto", system-ui, -apple-system, sans-serif;
+  --ar: 1.7778;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font: 400 15px/1.5 var(--body);
+  -webkit-font-smoothing: antialiased;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0;
+}
+body::before {
+  content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px);
+  background: var(--bg); z-index: 10;
+}
+* { box-sizing: border-box; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.app { height: 100%; display: flex; flex-direction: column; max-width: 1440px; margin: 0 auto; }
+
+/* Kopfzeile */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 72px; flex: none; }
+.mark { margin: 0; font: 700 24px/1 var(--display); letter-spacing: .22em; text-transform: uppercase; }
+.mark span { font-weight: 400; color: var(--fg-dim); }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: 40px; padding: 0 16px; border-radius: 6px;
+  border: 1px solid var(--line-strong); background: transparent;
+  font: 700 15px/1 var(--display); letter-spacing: .12em; text-transform: uppercase;
+  transition: background-color .15s, border-color .15s, color .15s;
+}
+.btn:hover { border-color: var(--fg-dim); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.primary:hover { background: #e4d3a8; border-color: #e4d3a8; }
+.btn svg { width: 16px; height: 16px; flex: none; }
+.icon-btn {
+  display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 6px;
+  border: 1px solid var(--line-strong); background: transparent; transition: border-color .15s, background-color .15s;
+}
+.icon-btn:hover { border-color: var(--fg-dim); }
+.icon-btn svg { width: 18px; height: 18px; }
+
+/* Aufbau */
+.layout { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 40px; padding-bottom: 24px; }
+.stage-col { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 16px; min-height: 0; min-width: 0; }
+.stage { width: 100%; display: grid; place-items: center; }
+#stage {
+  display: block; aspect-ratio: var(--ar); max-width: 100%;
+  width: min(100%, calc((100dvh - 200px) * var(--ar)));
+  border-radius: 4px; border: 1px solid var(--line); background: var(--surface);
+}
+.bar { width: min(100%, calc((100dvh - 200px) * var(--ar))); display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.nogl { padding: 32px; color: var(--fg-dim); text-align: center; }
+
+/* Reglerspalte */
+.panel { overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: 40px; padding: 4px 4px 24px 0; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+.panel section { display: flex; flex-direction: column; gap: 16px; }
+.h { margin: 0; font: 700 14px/1 var(--display); letter-spacing: .2em; text-transform: uppercase; color: var(--fg-dim); }
+textarea {
+  width: 100%; resize: none; background: var(--surface); color: var(--fg);
+  border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px;
+  font: 500 16px/1.4 var(--body);
+}
+textarea:hover { border-color: var(--line-strong); }
+textarea:focus { outline: none; border-color: var(--accent); }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  height: 40px; padding: 0 14px; border-radius: 6px; background: transparent;
+  border: 1px solid var(--line); font-size: 17px; line-height: 1; color: var(--fg-dim);
+  transition: border-color .15s, color .15s, background-color .15s;
+}
+.chip:hover { border-color: var(--line-strong); color: var(--fg); }
+.chip[aria-pressed="true"] { border-color: var(--accent); color: var(--fg); background: var(--surface-2); }
+
+.fx { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.fx button {
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 6px;
+  height: 68px; padding: 0 16px; text-align: left; border-radius: 6px;
+  background: transparent; border: 1px solid var(--line);
+  transition: border-color .15s, background-color .15s;
+}
+.fx button:hover { border-color: var(--line-strong); }
+.fx b { font: 700 22px/1 var(--display); letter-spacing: .06em; }
+.fx small { font-size: 12px; line-height: 1; color: var(--fg-dim); letter-spacing: .04em; }
+.fx button[aria-pressed="true"] { border-color: var(--accent); background: var(--surface-2); }
+.fx button[aria-pressed="true"] small { color: var(--accent); }
+
+.sliders { display: flex; flex-direction: column; gap: 20px; }
+.sl { display: flex; flex-direction: column; gap: 2px; }
+.sl-head { display: flex; justify-content: space-between; align-items: baseline; }
+.sl label { font: 400 15px/1 var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--fg-dim); }
+.sl output { font-size: 13px; color: var(--fg); font-variant-numeric: tabular-nums; }
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 28px; margin: 0; background: transparent; cursor: pointer; --p: 50%; }
+input[type=range]:focus-visible { outline: none; }
+input[type=range]::-webkit-slider-runnable-track { height: 2px; border-radius: 2px; background: linear-gradient(to right, var(--accent) var(--p), var(--line-strong) var(--p)); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -8px; border-radius: 50%; border: 0; background: var(--fg); box-shadow: 0 0 0 4px var(--bg); }
+input[type=range]::-moz-range-track { height: 2px; background: var(--line-strong); }
+input[type=range]::-moz-range-progress { height: 2px; background: var(--accent); }
+input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; border: 0; background: var(--fg); }
+input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px var(--bg), 0 0 0 6px var(--accent); }
+input[type=range]:focus-visible::-moz-range-thumb { outline: 2px solid var(--accent); outline-offset: 4px; }
+
+.row-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.swatches { display: flex; gap: 12px; flex-wrap: wrap; }
+.sw {
+  width: 44px; height: 44px; border-radius: 50%; padding: 0; display: grid; place-items: center;
+  border: 1px solid var(--line-strong); transition: border-color .15s, box-shadow .15s;
+}
+.sw i { display: block; width: 18px; height: 18px; border-radius: 50%; }
+.sw[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 3px var(--bg), 0 0 0 4px var(--accent); }
+
+/* Speichern-Fenster */
+dialog { background: var(--surface); color: var(--fg); border: 1px solid var(--line-strong); border-radius: 10px; padding: 24px; width: min(92vw, 600px); max-height: 92dvh; overflow: auto; }
+dialog::backdrop { background: rgba(5, 5, 7, .72); }
+.dlg-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+.dlg-head h2 { margin: 0; font: 700 20px/1 var(--display); letter-spacing: .18em; text-transform: uppercase; }
+dialog img { display: block; width: 100%; height: auto; border-radius: 4px; border: 1px solid var(--line); }
+.hint { margin: 16px 0 0; color: var(--fg-dim); font-size: 14px; max-width: 60ch; }
+
+/* Handy: Bühne bleibt oben stehen, Regler scrollen darunter */
+@media (max-width: 899px) {
+  .app { height: auto; min-height: 100%; }
+  .top { height: 60px; }
+  .layout { display: block; padding-bottom: 0; }
+  .stage-col {
+    position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+    background: var(--bg); padding-block: 8px 12px; gap: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  #stage { width: min(100%, calc(36dvh * var(--ar))); }
+  .bar { width: 100%; }
+  .panel { overflow: visible; padding: 32px 0 48px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1 class="mark">Xelo <span>Morph</span></h1>
+    <button class="btn primary" id="saveBtn" type="button">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8M4.5 7 8 10.5 11.5 7M2.5 13.5h11"/></svg>
+      Bild speichern
+    </button>
+  </header>
+
+  <main class="layout">
+    <section class="stage-col" aria-label="Vorschau">
+      <div class="stage"><canvas id="stage" role="img" aria-label="Animierte Typografie"></canvas></div>
+      <div class="bar">
+        <div class="chips" id="formatChips" role="group" aria-label="Format"></div>
+        <button class="icon-btn" id="playBtn" type="button" title="Animation anhalten (Leertaste)" aria-label="Animation anhalten"></button>
+      </div>
+    </section>
+
+    <aside class="panel" aria-label="Einstellungen">
+      <section>
+        <label class="h" for="text">Text</label>
+        <textarea id="text" rows="2" maxlength="60" spellcheck="false">XELO
+MORPH</textarea>
+        <div class="chips" id="fontChips" role="group" aria-label="Schrift"></div>
+        <div class="sliders" id="typeSliders"></div>
+      </section>
+
+      <section>
+        <h2 class="h">Vorlage</h2>
+        <div class="fx" id="fxGrid" role="group" aria-label="Vorlage"></div>
+      </section>
+
+      <section>
+        <h2 class="h">Regler</h2>
+        <div class="sliders" id="sliders"></div>
+        <div class="row-actions">
+          <button class="btn" id="shuffleBtn" type="button">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4.5h2.2c3 0 4 7 7.3 7H14M2 11.5h2.2c1 0 1.8-.7 2.4-1.7M9.4 6.2c.5-.9 1.2-1.7 2.1-1.7H14M12 2.5l2 2-2 2M12 9.5l2 2-2 2"/></svg>
+            Neu mischen
+          </button>
+          <button class="btn" id="resetBtn" type="button">Zurücksetzen</button>
+        </div>
+      </section>
+
+      <section>
+        <h2 class="h">Farbe</h2>
+        <div class="swatches" id="swatches" role="group" aria-label="Farbe"></div>
+      </section>
+    </aside>
+  </main>
+</div>
+
+<dialog id="saveDlg" aria-labelledby="saveTitle">
+  <div class="dlg-head">
+    <h2 id="saveTitle">Bild speichern</h2>
+    <button class="icon-btn" id="dlgClose" type="button" title="Schließen" aria-label="Schließen">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>
+    </button>
+  </div>
+  <img id="saveImg" alt="Fertiges Bild als PNG">
+  <p class="hint">iPhone: Bild gedrückt halten und »Zu Fotos hinzufügen« wählen. Mac: Rechtsklick auf das Bild und »Bild sichern unter«.</p>
+</dialog>
+
+<script>
+(() => {
+'use strict';
+
+/* ---------- Daten ---------- */
+const FORMATS = [
+  { label: '16:9', w: 1600, h: 900 },
+  { label: '1:1',  w: 1200, h: 1200 },
+  { label: '9:16', w: 900,  h: 1600 },
+];
+const FONTS = [
+  { label: 'Economica',     fam: '"Economica", "Roboto Condensed", sans-serif', w: 700 },
+  { label: 'Roboto',        fam: '"Roboto", system-ui, sans-serif',             w: 900 },
+  { label: 'Bodoni Moda',   fam: '"Bodoni Moda", Georgia, serif',               w: 700 },
+  { label: 'Archivo Black', fam: '"Archivo Black", Impact, sans-serif',         w: 400 },
+  { label: 'Syne',          fam: '"Syne", system-ui, sans-serif',               w: 800 },
+];
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+const PALETTES = [
+  { name: 'Knochen', bg: '#0c0c0e', c1: '#efe9dc', c2: '#b7ab92' },
+  { name: 'Gold',    bg: '#0b0a08', c1: '#f0dca4', c2: '#c6a253' },
+  { name: 'Eis',     bg: '#080b10', c1: '#e8f3ff', c2: '#74a9e6' },
+  { name: 'Glut',    bg: '#0d0807', c1: '#ffdcc4', c2: '#ff6a3d' },
+  { name: 'Papier',  bg: '#ebe7de', c1: '#141416', c2: '#141416' },
+].map(p => ({ ...p, rbg: hex(p.bg), r1: hex(p.c1), r2: hex(p.c2) }));
+const FX = [
+  { name: 'Welle',    tag: 'elegant',       params: [['Stärke', .28], ['Dichte', .35], ['Tempo', .35], ['Richtung', 0, 'deg']] },
+  { name: 'Wirbel',   tag: 'experimentell', params: [['Verdrehung', .45], ['Radius', .55], ['Tempo', .3], ['Linse', .2]] },
+  { name: 'Glitch',   tag: 'wild',          params: [['Intensität', .45], ['Streifen', .45], ['Farbversatz', .4], ['Takt', .4]] },
+  { name: 'Flüssig',  tag: 'organisch',     params: [['Stärke', .5], ['Maßstab', .4], ['Tempo', .35], ['Fluss', .5]] },
+];
+const defaults = () => FX.map(f => f.params.map(p => p[1]));
+const reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const state = {
+  text: 'XELO\nMORPH', font: 0, size: 1, track: 0.02,
+  fx: 0, vals: defaults(), pal: 0, fmt: 0,
+  playing: !reduced, t: 0,
+};
+
+/* ---------- Elemente ---------- */
+const $ = id => document.getElementById(id);
+const cv = $('stage');
+const gl = cv.getContext('webgl', { antialias: false, preserveDrawingBuffer: false });
+if (!gl) {
+  cv.replaceWith(Object.assign(document.createElement('div'), { className: 'nogl', textContent: 'Dieser Browser kann WebGL nicht darstellen.' }));
+  return;
+}
+
+/* ---------- Shader ---------- */
+const VS = `attribute vec2 a; varying vec2 v_uv;
+void main(){ v_uv = a * .5 + .5; gl_Position = vec4(a, 0., 1.); }`;
+
+const FS = `precision highp float;
+uniform sampler2D u_tex; uniform vec2 u_res; uniform float u_time; uniform int u_fx;
+uniform vec4 u_p; uniform vec3 u_bg; uniform vec3 u_c1; uniform vec3 u_c2;
+varying vec2 v_uv;
+
+float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p){
+  vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3. - 2. * f);
+  return mix(mix(hash(i), hash(i + vec2(1., 0.)), u.x), mix(hash(i + vec2(0., 1.)), hash(i + vec2(1., 1.)), u.x), u.y);
+}
+float fbm(vec2 p){ float a = .5, s = 0.; for (int i = 0; i < 4; i++){ s += a * noise(p); p *= 2.03; a *= .5; } return s; }
+float mask(vec2 uv){
+  if (uv.x < 0. || uv.x > 1. || uv.y < 0. || uv.y > 1.) return 0.;
+  return texture2D(u_tex, uv).a;
+}
+
+void main(){
+  vec2 uv = v_uv;
+  float asp = u_res.x / u_res.y;
+  vec2 k = vec2(asp, 1.);
+  vec2 p = (uv - .5) * k;
+  vec2 suv = uv;
+  float ab = 0.;
+  float t = u_time;
+
+  if (u_fx == 0) {            // Welle
+    float amp = u_p.x * .2;
+    float freq = mix(.4, 5., u_p.y);
+    float spd = u_p.z * 3.;
+    float ang = u_p.w * 3.14159265;
+    vec2 dir = vec2(cos(ang), sin(ang));
+    vec2 perp = vec2(-dir.y, dir.x);
+    float a = dot(p, dir) * freq * 6.2831853 + t * spd;
+    float w = (sin(a) + .35 * sin(a * 2.1 + t * spd * .7)) / 1.35;
+    suv += perp * w * amp / k;
+  } else if (u_fx == 1) {     // Wirbel
+    float R = mix(.15, 1.1, u_p.y);
+    float d = length(p);
+    float fall = 1. - smoothstep(0., R, d);
+    float a = u_p.x * 7. * fall * (1. + .6 * sin(t * u_p.z * 2.5));
+    float c = cos(a), s = sin(a);
+    vec2 q = mat2(c, -s, s, c) * p;
+    q *= 1. - u_p.w * .8 * fall;
+    suv = q / k + .5;
+  } else if (u_fx == 2) {     // Glitch
+    float inten = u_p.x;
+    float rows = mix(6., 60., u_p.y);
+    float tt = floor(t * mix(.5, 14., u_p.w));
+    float row = floor(uv.y * rows);
+    float r = hash(vec2(row, tt));
+    float r2 = hash(vec2(row * 1.7, tt + 13.));
+    float on = step(1. - inten * .8, r);
+    suv.x += (r2 - .5) * 2. * inten * .3 * on;
+    ab = u_p.z * .022 * (.15 + .85 * on);
+  } else {                    // Flüssig
+    float sc = mix(.8, 5., u_p.y);
+    float amt = u_p.x * .3;
+    float spd = u_p.z * .8;
+    vec2 q = vec2(fbm(p * sc + t * spd), fbm(p * sc + vec2(5.2, 1.3) - t * spd));
+    vec2 r = vec2(fbm(p * sc + 3. * q + vec2(1.7, 9.2) + t * spd * .5), fbm(p * sc + 3. * q + vec2(8.3, 2.8) - t * spd * .5));
+    suv += (mix(q, r, u_p.w) - .5) * 2. * amt / k;
+  }
+
+  float mr = mask(suv + vec2(ab, 0.));
+  float mg = mask(suv);
+  float mb = mask(suv - vec2(ab, 0.));
+  vec3 tc = mix(u_c1, u_c2, clamp(uv.x * .6 + (1. - uv.y) * .4, 0., 1.));
+  vec3 col = vec3(mix(u_bg.r, tc.r, mr), mix(u_bg.g, tc.g, mg), mix(u_bg.b, tc.b, mb));
+  gl_FragColor = vec4(col, 1.);
+}`;
+
+function compile(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s));
+  return s;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, compile(gl.VERTEX_SHADER, VS));
+gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FS));
+gl.linkProgram(prog);
+if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(prog));
+gl.useProgram(prog);
+const buf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+const loc = gl.getAttribLocation(prog, 'a');
+gl.enableVertexAttribArray(loc);
+gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+const U = {};
+['u_tex', 'u_res', 'u_time', 'u_fx', 'u_p', 'u_bg', 'u_c1', 'u_c2'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
+const texture = gl.createTexture();
+gl.bindTexture(gl.TEXTURE_2D, texture);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+gl.uniform1i(U.u_tex, 0);
+
+/* ---------- Text-Textur ---------- */
+const tc = document.createElement('canvas');
+const tx = tc.getContext('2d');
+const HAS_LS = 'letterSpacing' in tx;
+const TS = Math.min(1.5, gl.getParameter(gl.MAX_TEXTURE_SIZE) / 1600);
+let dirty = true;
+
+function drawText() {
+  const F = FORMATS[state.fmt];
+  tc.width = Math.round(F.w * TS); tc.height = Math.round(F.h * TS);
+  const W = tc.width, H = tc.height, f = FONTS[state.font], ref = 100;
+  const lines = state.text.replace(/\s+$/, '').split('\n');
+  tx.clearRect(0, 0, W, H);
+  tx.fillStyle = '#fff'; tx.textBaseline = 'alphabetic'; tx.textAlign = 'left';
+  tx.font = `${f.w} ${ref}px ${f.fam}`;
+  const tr = state.track * ref;
+  const measure = (s, spacing) => {
+    const chars = [...s];
+    if (!chars.length) return 0;
+    if (HAS_LS) { tx.letterSpacing = spacing + 'px'; return tx.measureText(s).width - spacing; }
+    return chars.reduce((w, c) => w + tx.measureText(c).width + spacing, 0) - spacing;
+  };
+  const capH = tx.measureText('H').actualBoundingBoxAscent || ref * .7;
+  const pitch = capH * 1.35;
+  const widths = lines.map(l => measure(l, tr));
+  const maxW = Math.max(1, ...widths);
+  const blockH = capH + (lines.length - 1) * pitch;
+  const k = Math.min(W * .86 / maxW, H * .78 / blockH) * state.size;
+  tx.font = `${f.w} ${ref * k}px ${f.fam}`;
+  lines.forEach((line, i) => {
+    const x0 = (W - widths[i] * k) / 2;
+    const y = H / 2 - blockH * k / 2 + capH * k + i * pitch * k;
+    if (HAS_LS) {
+      tx.letterSpacing = (tr * k) + 'px';
+      tx.fillText(line, x0, y);
+    } else {
+      let x = x0;
+      for (const c of line) { tx.fillText(c, x, y); x += tx.measureText(c).width + tr * k; }
+    }
+  });
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, tc);
+  dirty = true;
+}
+
+function setFormat(i) {
+  state.fmt = i;
+  const F = FORMATS[i];
+  cv.width = F.w; cv.height = F.h;
+  gl.viewport(0, 0, F.w, F.h);
+  document.documentElement.style.setProperty('--ar', (F.w / F.h).toFixed(4));
+  drawText();
+}
+
+/* ---------- Rendern ---------- */
+function render() {
+  const v = state.vals[state.fx], P = PALETTES[state.pal];
+  gl.uniform2f(U.u_res, cv.width, cv.height);
+  gl.uniform1f(U.u_time, state.t);
+  gl.uniform1i(U.u_fx, state.fx);
+  gl.uniform4f(U.u_p, v[0], v[1], v[2], v[3]);
+  gl.uniform3fv(U.u_bg, P.rbg);
+  gl.uniform3fv(U.u_c1, P.r1);
+  gl.uniform3fv(U.u_c2, P.r2);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (state.playing) { state.t += dt; dirty = true; }
+  if (dirty) { render(); dirty = false; }
+  requestAnimationFrame(frame);
+}
+
+/* ---------- Oberfläche ---------- */
+const fmtPct = v => Math.round(v * 100) + ' %';
+const fmtDeg = v => Math.round(v * 180) + '°';
+
+function slider({ id, label, min, max, step, value, fmt, onInput }) {
+  const wrap = document.createElement('div'); wrap.className = 'sl';
+  const head = document.createElement('div'); head.className = 'sl-head';
+  const lab = document.createElement('label'); lab.htmlFor = id; lab.textContent = label;
+  const out = document.createElement('output'); out.htmlFor = id;
+  const inp = document.createElement('input');
+  Object.assign(inp, { type: 'range', id, min, max, step, value });
+  const sync = () => {
+    out.textContent = fmt(+inp.value);
+    inp.style.setProperty('--p', ((inp.value - min) / (max - min) * 100) + '%');
+  };
+  inp.addEventListener('input', () => { sync(); onInput(+inp.value); dirty = true; });
+  sync();
+  head.append(lab, out); wrap.append(head, inp);
+  return wrap;
+}
+
+function buildTypeSliders() {
+  const box = $('typeSliders'); box.replaceChildren(
+    slider({ id: 's-size', label: 'Größe', min: .3, max: 1.2, step: .01, value: state.size, fmt: fmtPct, onInput: v => { state.size = v; drawText(); } }),
+    slider({ id: 's-track', label: 'Laufweite', min: -.05, max: .4, step: .005, value: state.track, fmt: v => (v * 100).toFixed(1).replace('.', ',') + ' %', onInput: v => { state.track = v; drawText(); } })
+  );
+}
+
+function buildSliders() {
+  const fx = FX[state.fx], box = $('sliders');
+  box.replaceChildren(...fx.params.map(([label, , kind], i) => slider({
+    id: 'p' + i, label, min: 0, max: 1, step: .001, value: state.vals[state.fx][i],
+    fmt: kind === 'deg' ? fmtDeg : fmtPct,
+    onInput: v => { state.vals[state.fx][i] = v; },
+  })));
+}
+
+function buildFxGrid() {
+  const grid = $('fxGrid'); grid.replaceChildren();
+  FX.forEach((f, i) => {
+    const b = document.createElement('button'); b.type = 'button';
+    b.setAttribute('aria-pressed', i === state.fx);
+    b.innerHTML = `<b>${f.name}</b><small>${f.tag}</small>`;
+    b.addEventListener('click', () => { state.fx = i; buildFxGrid(); buildSliders(); dirty = true; });
+    grid.append(b);
+  });
+}
+
+function buildChips(el, items, current, onPick, styleFn) {
+  el.replaceChildren();
+  items.forEach((it, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip';
+    b.textContent = it.label; b.setAttribute('aria-pressed', i === current());
+    if (styleFn) styleFn(b, it);
+    b.addEventListener('click', () => { onPick(i); buildChips(el, items, current, onPick, styleFn); });
+    el.append(b);
+  });
+}
+
+function buildSwatches() {
+  const box = $('swatches'); box.replaceChildren();
+  PALETTES.forEach((p, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'sw';
+    b.title = p.name; b.setAttribute('aria-label', p.name); b.setAttribute('aria-pressed', i === state.pal);
+    b.style.background = p.bg;
+    b.innerHTML = `<i style="background:linear-gradient(135deg, ${p.c1}, ${p.c2})"></i>`;
+    b.addEventListener('click', () => { state.pal = i; buildSwatches(); dirty = true; });
+    box.append(b);
+  });
+}
+
+const ICON_PAUSE = '<svg viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><rect x="4" y="3" width="3.4" height="12" rx="1"/><rect x="10.6" y="3" width="3.4" height="12" rx="1"/></svg>';
+const ICON_PLAY  = '<svg viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path d="M5 3.2v11.6a.5.5 0 0 0 .76.43l9.3-5.8a.5.5 0 0 0 0-.86l-9.3-5.8A.5.5 0 0 0 5 3.2Z"/></svg>';
+function syncPlay() {
+  const b = $('playBtn');
+  b.innerHTML = state.playing ? ICON_PAUSE : ICON_PLAY;
+  const txt = state.playing ? 'Animation anhalten' : 'Animation abspielen';
+  b.title = txt + ' (Leertaste)'; b.setAttribute('aria-label', txt);
+}
+
+/* ---------- Aktionen ---------- */
+$('text').addEventListener('input', e => { state.text = e.target.value; drawText(); });
+$('playBtn').addEventListener('click', () => { state.playing = !state.playing; syncPlay(); });
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space' && !/^(TEXTAREA|INPUT|BUTTON)$/.test(document.activeElement.tagName)) {
+    e.preventDefault(); state.playing = !state.playing; syncPlay();
+  }
+});
+$('shuffleBtn').addEventListener('click', () => {
+  state.vals[state.fx] = state.vals[state.fx].map(() => .12 + Math.random() * .8);
+  buildSliders(); dirty = true;
+});
+$('resetBtn').addEventListener('click', () => {
+  state.vals[state.fx] = defaults()[state.fx].slice();
+  buildSliders(); dirty = true;
+});
+const dlg = $('saveDlg');
+$('saveBtn').addEventListener('click', () => {
+  render();
+  $('saveImg').src = cv.toDataURL('image/png');
+  if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+});
+$('dlgClose').addEventListener('click', () => dlg.close ? dlg.close() : dlg.removeAttribute('open'));
+dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+
+/* ---------- Start ---------- */
+buildChips($('formatChips'), FORMATS, () => state.fmt, setFormat);
+buildChips($('fontChips'), FONTS, () => state.font, i => {
+  state.font = i; drawText();
+  document.fonts.load(`${FONTS[i].w} 48px ${FONTS[i].fam}`, state.text).then(drawText).catch(() => {});
+}, (b, f) => { b.style.fontFamily = f.fam; b.style.fontWeight = f.w; });
+buildTypeSliders(); buildFxGrid(); buildSliders(); buildSwatches(); syncPlay();
+setFormat(0);
+document.fonts.load(`${FONTS[0].w} 48px ${FONTS[0].fam}`, state.text)
+  .then(() => document.fonts.ready).then(drawText).catch(() => {});
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
