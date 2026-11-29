@@ -213,6 +213,13 @@ input[type=color]::-moz-color-swatch { border: 0; border-radius: 6px; }
 .lang button[aria-pressed="true"] { background: var(--card); box-shadow: var(--inset-sm); color: var(--accent); }
 .btn[aria-pressed="true"] { background: var(--card); box-shadow: var(--inset-sm); color: var(--accent); }
 
+/* Musik und Lyrics */
+.stack { display: flex; flex-direction: column; gap: 20px; }
+.sub { margin: 0; font: 400 16px/1 var(--display); letter-spacing: .07em; text-transform: uppercase; color: var(--fg-dim); }
+.meter { height: 8px; border-radius: 4px; background: var(--bg); box-shadow: var(--inset-sm); overflow: hidden; }
+.meter i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 4px; }
+#lyText { min-height: 140px; resize: vertical; }
+
 /* Startseite */
 .logo-btn { background: none; padding: 0; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; cursor: pointer; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
@@ -324,11 +331,43 @@ MORPH</textarea>
       </section>
 
       <section>
+        <h2 class="h">Lyrics</h2>
+        <label class="switch"><input type="checkbox" id="lyOn"><span data-t>Lyrics-Modus</span></label>
+        <div id="lyBody" class="stack" hidden>
+          <textarea id="lyText" rows="6" maxlength="8000" spellcheck="false" aria-label="Lyrics"></textarea>
+          <p class="sub" data-t>Einlauf</p>
+          <div class="chips" id="lyStyle" role="group" aria-label="Einlauf"></div>
+          <div class="sliders" id="lySliders"></div>
+          <label class="switch"><input type="checkbox" id="lySpread" checked><span data-t>Über Songlänge verteilen</span></label>
+          <div class="cf"><label for="lyKw" data-t>Keyword-Farbe</label><div class="cf-ctl"><input type="color" id="lyKw"></div></div>
+          <p class="hint" style="margin:0" data-t>Eine Zeile ergibt ein Bild. Mit *Sternchen* markierst du Keywords, sie bekommen die Keyword-Farbe. Das gilt auch im normalen Textfeld.</p>
+          <p class="hint" style="margin:0" id="lyInfo"></p>
+        </div>
+      </section>
+
+      <section>
         <h2 class="h">Position</h2>
         <div class="ball" id="ball" tabindex="0" role="group" aria-label="Position der Schrift"><i id="puck"></i></div>
         <div class="sliders" id="posSliders"></div>
         <div class="row-actions"><button class="btn" id="centerBtn" type="button" data-t>Zentrieren</button></div>
         <p class="hint" style="margin:0" data-t>Du kannst die Schrift auch direkt in der Vorschau ziehen. Doppeltippen zentriert sie.</p>
+      </section>
+
+      <section>
+        <h2 class="h" data-t>Musik</h2>
+        <div class="row-actions"><button class="btn" id="songBtn" type="button" data-t>Song laden</button></div>
+        <input type="file" id="songFile" accept="audio/*" hidden>
+        <p class="hint" id="songInfo" style="margin:0" hidden></p>
+        <div id="musicBody" class="stack" hidden>
+          <div class="row-actions"><button class="icon-btn" id="songPlay" type="button"></button></div>
+          <div class="sliders" id="seekBox"></div>
+          <p class="sub" data-t>Reagiert auf</p>
+          <div class="chips" id="srcChips" role="group" aria-label="Reagiert auf"></div>
+          <p class="sub" data-t>Steuert</p>
+          <div class="chips" id="tgtChips" role="group" aria-label="Steuert"></div>
+          <div class="sliders" id="reactSliders"></div>
+          <div class="meter" id="meter" aria-hidden="true"><i></i></div>
+        </div>
       </section>
 
       <section>
@@ -407,7 +446,7 @@ MORPH</textarea>
   <div id="expVideo" hidden>
     <div class="sliders" id="expDur"></div>
     <label class="switch"><input type="checkbox" id="loopSw" checked><span data-t>Nahtlose Schleife</span></label>
-    <p class="hint" style="margin:0" data-t>Bei einer Schleife wird das Tempo auf ganze Wiederholungen pro Video gerundet, damit Ende und Anfang zusammenpassen.</p>
+    <p class="hint" style="margin:0" id="loopHint" data-t>Bei einer Schleife wird das Tempo auf ganze Wiederholungen pro Video gerundet, damit Ende und Anfang zusammenpassen.</p>
     <div class="row-actions"><button class="btn primary" id="recBtn" type="button" data-t>Aufnehmen</button></div>
     <div class="prog" id="prog"><i></i></div>
     <p class="hint" id="expMsg"></p>
@@ -422,9 +461,9 @@ MORPH</textarea>
 
 /* ---------- Daten ---------- */
 const FORMATS = [
-  { label: '16:9', w: 1600, h: 900 },
-  { label: '1:1',  w: 1200, h: 1200 },
-  { label: '9:16', w: 900,  h: 1600 },
+  { label: '16:9', w: 1920, h: 1080 },
+  { label: '1:1',  w: 1080, h: 1080 },
+  { label: '9:16', w: 1080, h: 1920 },
 ];
 const FONTS = [
   { label: 'Economica',     fam: '"Economica", "Roboto Condensed", sans-serif', w: 700 },
@@ -469,6 +508,10 @@ const state = {
   col: { bg: '#0c0c0e', c1: '#efe9dc', c2: '#b7ab92', oc: '#b7ab92' },
   angle: 120, ow: 0, hollow: false, transp: false, key: null,
   bgfx: 0, bgp: [[], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1]], bga: '#b7ab92', bgb: '#efe9dc', layer: 0,
+  song: null, songName: '', pulseNow: 1,
+  music: { src: 0, tgtFx: true, tgtBg: false, tgtPulse: true, sens: .6, smooth: .5, react: 0, peak: .12 },
+  lyr: { on: false, text: 'Tonight we *rise*\nThe lights go down\nFeel the *beat*, feel the fire\nDance until the morning light', items: [], idx: 0, style: 5, per: 3.5, spread: true, kc: '#ff6a1a' },
+  cap: { on: false, tr: 0, style: 0 },
   playing: !reduced, t: 0,
 };
 let rec = null;
@@ -477,6 +520,13 @@ let rec = null;
 const $ = id => document.getElementById(id);
 /* ---------- Sprache (Englisch ist Standard) ---------- */
 const EN = {
+ "Musik": "Music", "Song laden": "Load song", "Anderen Song laden": "Load another song", "Reagiert auf": "Reacts to",
+ "Mitten": "Mids", "Höhen": "Highs", "Alles": "Everything", "Steuert": "Drives", "Effekt": "Effect", "Puls": "Pulse",
+ "Empfindlichkeit": "Sensitivity", "Glättung": "Smoothing", "Zeit": "Time", "Abspielen": "Play",
+ "Der Song konnte nicht gelesen werden.": "Couldn’t read this audio file.", "Aufnahme = Songlänge": "Recording = song length",
+ "Lyrics-Modus": "Lyrics mode", "Einlauf": "Entrance", "Blende": "Fade", "Zufall": "Random",
+ "Sekunden pro Zeile": "Seconds per line", "Über Songlänge verteilen": "Spread over song length", "Keyword-Farbe": "Keyword color", "Bilder": "captions",
+ "Eine Zeile ergibt ein Bild. Mit *Sternchen* markierst du Keywords, sie bekommen die Keyword-Farbe. Das gilt auch im normalen Textfeld.": "One line becomes one caption. Mark keywords with *asterisks* to give them the keyword color. This works in the normal text field too.",
  "Typografie in Bewegung. Verforme Schrift, Muster und Hintergründe direkt im Browser.": "Type in motion. Warp lettering, patterns and backgrounds right in your browser.",
  "Los geht's": "Let's morph",
  "Export als PNG oder Video, auch mit transparentem Hintergrund.": "Export as PNG or video, with a transparent background if you like.",
@@ -605,6 +655,7 @@ const FS = `precision highp float;
 uniform sampler2D u_tex; uniform vec2 u_res; uniform float u_time; uniform int u_fx;
 uniform vec4 u_p; uniform vec3 u_bg; uniform vec3 u_c1; uniform vec3 u_c2; uniform vec3 u_sc;
 uniform float u_ang; uniform float u_ow; uniform float u_hollow; uniform float u_transp; uniform float u_loop; uniform float u_solid;
+uniform float u_pulse; uniform vec3 u_kc; uniform vec2 u_cap;
 uniform vec2 u_off; uniform float u_bgfx; uniform float u_bo; uniform vec3 u_bp; uniform vec2 u_bq; uniform vec3 u_ba; uniform vec3 u_bb; uniform float u_showbg; uniform float u_showtxt;
 varying vec2 v_uv;
 
@@ -798,6 +849,27 @@ void main(){
     suv += (mix(q, r, u_p.w) - .5) * 2. * amt / k;
   }
 
+  suv = (suv - .5 - u_off) / u_pulse + .5 + u_off;
+  float capA = 1.;
+  if (u_cap.y > -.5 && u_cap.x > .001) {
+    float trn = u_cap.x;
+    if (u_cap.y < .5) {
+      float crow = floor(uv.y * 28.);
+      float ctt = floor(t * 18.);
+      float cr = hash(vec2(crow, ctt + 5.));
+      float cr2 = hash(vec2(crow * 1.3, ctt + 9.));
+      float con = step(1. - trn * .9, cr);
+      suv.x += (cr2 - .5) * .5 * trn * con;
+      ab += .012 * trn * con;
+      capA = (1. - trn * .5 * step(.4, cr)) * (1. - smoothstep(.8, 1., trn));
+    } else if (u_cap.y < 1.5) {
+      suv.y += sin((uv.x + t * .4) * 16.) * .14 * trn;
+      capA = 1. - smoothstep(.55, 1., trn);
+    } else {
+      suv = (suv - .5 - u_off) / (1. - .12 * trn) + .5 + u_off;
+      capA = 1. - trn;
+    }
+  }
   float mr = mask(suv + vec2(ab, 0.));
   float mg = mask(suv);
   float mb = mask(suv - vec2(ab, 0.));
@@ -806,6 +878,7 @@ void main(){
   vec2 gd = vec2(sin(u_ang), -cos(u_ang));
   float ext = abs(gd.x) * asp + abs(gd.y);
   vec3 tc = mix(u_c1, u_c2, clamp(dot(p - u_off * k, gd) / ext + .5, 0., 1.));
+  vec3 tcc = mix(tc, u_kc, step(.5, 1. - texture2D(u_tex, suv - u_off).g));
 
   // Kontur aus 12 Messpunkten um den Rand
   float sA = 0.;
@@ -821,9 +894,9 @@ void main(){
   }
   sA *= u_solid;
 
-  float keep = (1. - u_hollow) * u_solid * u_showtxt;
+  float keep = (1. - u_hollow) * u_solid * u_showtxt * capA;
   float fr = mr * keep, fg = mg * keep, fb = mb * keep;
-  sA *= u_showtxt;
+  sA *= u_showtxt * capA;
   vec4 dst = u_transp > .5 ? vec4(0.) : vec4(u_bg, 1.);
   if (u_showbg > .5 && u_bgfx > .5) {
     vec4 b;
@@ -834,7 +907,7 @@ void main(){
     b.a *= u_bo;
     dst = vec4(b.rgb * b.a, b.a) + dst * (1. - b.a);
   }
-  dst.rgb = tc * vec3(fr, fg, fb) + dst.rgb * (1. - vec3(fr, fg, fb));
+  dst.rgb = tcc * vec3(fr, fg, fb) + dst.rgb * (1. - vec3(fr, fg, fb));
   float fa = max(fr, max(fg, fb));
   dst.a = fa + dst.a * (1. - fa);
   dst.rgb = u_sc * sA + dst.rgb * (1. - sA);
@@ -862,7 +935,7 @@ const loc = gl.getAttribLocation(prog, 'a');
 gl.enableVertexAttribArray(loc);
 gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
 const U = {};
-['u_tex', 'u_res', 'u_time', 'u_fx', 'u_p', 'u_bg', 'u_c1', 'u_c2', 'u_sc', 'u_ang', 'u_ow', 'u_hollow', 'u_transp', 'u_loop', 'u_solid', 'u_off', 'u_bgfx', 'u_bo', 'u_bp', 'u_bq', 'u_ba', 'u_bb', 'u_showbg', 'u_showtxt'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
+['u_tex', 'u_res', 'u_time', 'u_fx', 'u_p', 'u_bg', 'u_c1', 'u_c2', 'u_sc', 'u_ang', 'u_ow', 'u_hollow', 'u_transp', 'u_loop', 'u_solid', 'u_off', 'u_pulse', 'u_kc', 'u_cap', 'u_bgfx', 'u_bo', 'u_bp', 'u_bq', 'u_ba', 'u_bb', 'u_showbg', 'u_showtxt'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
 const texture = gl.createTexture();
 gl.bindTexture(gl.TEXTURE_2D, texture);
 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -875,14 +948,15 @@ gl.uniform1i(U.u_tex, 0);
 const tc = document.createElement('canvas');
 const tx = tc.getContext('2d', { willReadFrequently: true });
 const HAS_LS = 'letterSpacing' in tx;
-const TS = Math.min(1.5, gl.getParameter(gl.MAX_TEXTURE_SIZE) / 1600);
+const TS = Math.min(1.5, gl.getParameter(gl.MAX_TEXTURE_SIZE) / 2000);
 let dirty = true;
 
 function drawText() {
   const F = FORMATS[state.fmt];
   tc.width = Math.round(F.w * TS); tc.height = Math.round(F.h * TS);
   const W = tc.width, H = tc.height, f = FONTS[state.font], ref = 100;
-  const lines = state.text.replace(/\s+$/, '').split('\n');
+  const srcText = state.lyr.on && state.lyr.items.length ? (state.lyr.items[state.lyr.idx] || '') : state.text;
+  const lines = srcText.replace(/\s+$/, '').split('\n');
   tx.clearRect(0, 0, W, H);
   tx.fillStyle = '#fff'; tx.textBaseline = 'alphabetic'; tx.textAlign = 'left';
   tx.font = `${f.w} ${ref}px ${f.fam}`;
@@ -895,7 +969,7 @@ function drawText() {
   };
   const capH = tx.measureText('H').actualBoundingBoxAscent || ref * .7;
   const pitch = capH * 1.35;
-  const widths = lines.map(l => measure(l, tr));
+  const widths = lines.map(l => measure(l.replace(/\*/g, ''), tr));
   const maxW = Math.max(1, ...widths);
   const blockH = capH + (lines.length - 1) * pitch;
   const k = Math.min(W * .86 / maxW, H * .78 / blockH) * state.size;
@@ -903,13 +977,18 @@ function drawText() {
   lines.forEach((line, i) => {
     const x0 = (W - widths[i] * k) / 2;
     const y = H / 2 - blockH * k / 2 + capH * k + i * pitch * k;
-    if (HAS_LS) {
-      tx.letterSpacing = (tr * k) + 'px';
-      tx.fillText(line, x0, y);
-    } else {
-      let x = x0;
-      for (const c of line) { tx.fillText(c, x, y); x += tx.measureText(c).width + tr * k; }
-    }
+    let x = x0;
+    line.split('*').forEach((seg, si) => {
+      if (!seg) return;
+      tx.fillStyle = si % 2 ? '#ff0000' : '#ffffff';   // Rot-Kanal markiert Keywords
+      if (HAS_LS) {
+        tx.letterSpacing = (tr * k) + 'px';
+        tx.fillText(seg, x, y);
+        x += tx.measureText(seg).width;
+      } else {
+        for (const c of seg) { tx.fillText(c, x, y); x += tx.measureText(c).width + tr * k; }
+      }
+    });
   });
   gl.bindTexture(gl.TEXTURE_2D, texture);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
@@ -929,13 +1008,13 @@ function setFormat(i) {
 /* ---------- Partikel (Zersprengen, Punkte) ---------- */
 const PVS = `attribute vec2 a_t; attribute vec4 a_r;
 uniform vec2 u_res; uniform float u_e; uniform float u_time; uniform float u_kind; uniform float u_ps; uniform float u_ang;
-uniform vec4 u_p; uniform vec3 u_c1; uniform vec3 u_c2; uniform vec2 u_off;
+uniform vec4 u_p; uniform vec3 u_c1; uniform vec3 u_c2; uniform vec2 u_off; uniform float u_pulse;
 varying vec3 v_col; varying float v_a; varying float v_rot;
 float h(float x){ return fract(sin(x * 91.3458) * 47453.5453); }
 void main(){
   float asp = u_res.x / u_res.y;
   vec2 k = vec2(asp, 1.);
-  vec2 p0 = (a_t - .5 + u_off) * k;
+  vec2 p0 = ((a_t - .5) * u_pulse + u_off) * k;
   vec2 p; float size; float rot = 0.; float al = 1.;
   float e = u_e;
   if (u_kind < .5) {
@@ -996,7 +1075,7 @@ gl.bindAttribLocation(pprog, 0, 'a_t'); gl.bindAttribLocation(pprog, 1, 'a_r');
 gl.linkProgram(pprog);
 if (!gl.getProgramParameter(pprog, gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(pprog));
 const PU = {};
-['u_res', 'u_e', 'u_time', 'u_kind', 'u_ps', 'u_ang', 'u_p', 'u_c1', 'u_c2', 'u_off'].forEach(n => PU[n] = gl.getUniformLocation(pprog, n));
+['u_res', 'u_e', 'u_time', 'u_kind', 'u_ps', 'u_ang', 'u_p', 'u_c1', 'u_c2', 'u_off', 'u_pulse'].forEach(n => PU[n] = gl.getUniformLocation(pprog, n));
 const pbuf = gl.createBuffer();
 let pcount = 0, pDirty = true;
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -1026,7 +1105,7 @@ function particleE() {
   else ph = ((state.t / T) % 1 + 1) % 1;
   return state.fx === 4 ? smooth(.15, .42, ph) * (1 - smooth(.6, .88, ph)) : smooth(.15, .5, ph) * (1 - smooth(.72, .95, ph));
 }
-function drawParticles(e, v, C) {
+function drawParticles(e, v, C, kind) {
   if (pDirty) buildParticles();
   if (!pcount) return;
   gl.useProgram(pprog);
@@ -1036,11 +1115,12 @@ function drawParticles(e, v, C) {
   gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 24, 8);
   gl.uniform2f(PU.u_res, cv.width, cv.height);
   gl.uniform1f(PU.u_e, e); gl.uniform1f(PU.u_time, state.t);
-  gl.uniform1f(PU.u_kind, state.fx === 4 ? 0 : 1);
-  gl.uniform1f(PU.u_ps, cv.height / 900);
+  gl.uniform1f(PU.u_kind, kind);
+  gl.uniform1f(PU.u_ps, Math.min(cv.width, cv.height) / 900);
   gl.uniform1f(PU.u_ang, state.angle * Math.PI / 180);
   gl.uniform4f(PU.u_p, v[0], v[1], v[2], v[3]);
   gl.uniform2f(PU.u_off, state.ox, -state.oy);
+  gl.uniform1f(PU.u_pulse, state.pulseNow);
   gl.uniform3fv(PU.u_c1, hex(C.c1)); gl.uniform3fv(PU.u_c2, hex(C.c2));
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   gl.drawArrays(gl.POINTS, 0, pcount);
@@ -1050,7 +1130,9 @@ function drawParticles(e, v, C) {
 
 /* ---------- Rendern ---------- */
 function render() {
-  const v = state.vals[state.fx], C = state.col;
+  const C = state.col, mu = state.music, R = state.song ? mu.react : 0, cp = state.cap;
+  const v = state.vals[state.fx].slice();
+  if (R > .001 && mu.tgtFx) { if (state.fx === 5) v[3] = Math.min(1, v[3] + R * .5); else v[0] = Math.min(1, v[0] + R * .45); }
   gl.useProgram(prog);
   gl.uniform2f(U.u_res, cv.width, cv.height);
   gl.uniform1f(U.u_time, state.t);
@@ -1064,23 +1146,30 @@ function render() {
   gl.uniform1f(U.u_ow, state.ow);
   gl.uniform1f(U.u_hollow, state.hollow ? 1 : 0);
   gl.uniform1f(U.u_transp, state.transp ? 1 : 0);
-  const pfx = state.fx >= 4, e = pfx ? particleE() : 0;
+  let pk = -1, e = 0, pv = v;
+  if (cp.on && cp.style >= 3) { pk = cp.style === 3 ? 0 : 1; e = pk === 0 ? cp.tr : 1 - cp.tr; pv = pk === 0 ? [.5, .35, .5, .35] : [.85, .4, .5, .5]; }
+  else if (state.fx >= 4) { pk = state.fx === 4 ? 0 : 1; e = (pk === 0 && R > .001 && mu.tgtFx) ? Math.min(1, R * 1.25) : particleE(); }
+  const pfx = pk >= 0;
+  state.pulseNow = 1 + (R > .001 && mu.tgtPulse ? R * .1 : 0);
+  gl.uniform1f(U.u_pulse, state.pulseNow);
+  gl.uniform3fv(U.u_kc, hex(state.lyr.kc));
+  gl.uniform2f(U.u_cap, cp.on && cp.style < 3 ? cp.tr : 0, cp.on && cp.style < 3 ? cp.style : -1);
   gl.uniform1f(U.u_loop, rec && rec.loop ? rec.secs : 0);
   gl.uniform2f(U.u_off, state.ox, -state.oy);
   gl.uniform1f(U.u_bgfx, state.bgfx);
   const B = state.bgp[state.bgfx].length ? state.bgp[state.bgfx] : [.5, .5, .5, .5, .6, 1];
-  gl.uniform3f(U.u_bp, B[0], B[2], B[4]);
+  gl.uniform3f(U.u_bp, B[0], B[2], (R > .001 && mu.tgtBg) ? Math.min(1, B[4] + R * .8) : B[4]);
   gl.uniform2f(U.u_bq, B[1], B[3]);
   gl.uniform1f(U.u_bo, B[5]);
   gl.uniform3fv(U.u_ba, hex(state.bga));
   gl.uniform3fv(U.u_bb, hex(state.bgb));
   gl.uniform1f(U.u_showbg, state.layer !== 1 ? 1 : 0);
   gl.uniform1f(U.u_showtxt, state.layer !== 2 ? 1 : 0);
-  gl.uniform1f(U.u_solid, !pfx ? 1 : state.fx === 4 ? 1 - smooth(0, .05, e) : smooth(.93, 1, e));
+  gl.uniform1f(U.u_solid, !pfx ? 1 : pk === 0 ? 1 - smooth(0, .05, e) : smooth(.93, 1, e));
   gl.bindBuffer(gl.ARRAY_BUFFER, buf);
   gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
-  if (pfx && state.layer !== 2) drawParticles(e, v, C);
+  if (pfx && state.layer !== 2) drawParticles(e, pv, C, pk);
 }
 let last = performance.now();
 function frame(now) {
@@ -1091,6 +1180,8 @@ function frame(now) {
     $('prog').firstElementChild.style.setProperty('--w', Math.min(100, el / rec.secs * 100) + '%');
     if (el >= rec.secs && !rec.stopping) { rec.stopping = true; rec.r.stop(); }
   } else if (state.playing) { state.t += dt; dirty = true; }
+  updateReact(); capFrame();
+  if (!audio.paused) dirty = true;
   if (dirty) { render(); dirty = false; if (coverOn) drawCover(); }
   requestAnimationFrame(frame);
 }
@@ -1385,9 +1476,11 @@ function setResult(kind, url, ext, blob) {
 function showPng() { render(); setResult('img', cv.toDataURL('image/png'), 'png'); }
 function pickMime() {
   if (!window.MediaRecorder || !cv.captureStream) return null;
+  const aud = !!state.song;
   const list = state.transp
-    ? ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']
-    : ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+    ? ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8,opus', 'video/webm']
+    : aud ? ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
+          : ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
   return list.find(t => MediaRecorder.isTypeSupported(t)) || null;
 }
 function stopRec(cancel) {
@@ -1401,13 +1494,22 @@ function startRec() {
   if (state.layer === 2 && !state.bgfx) { msg.textContent = tr('Wähle zuerst unter »Hintergrund« eine Animation.'); return; }
   const mime = pickMime();
   if (!mime) { msg.textContent = tr('Dieser Browser kann kein Video aufnehmen. Am Mac funktioniert Chrome.'); return; }
+  const song = state.song;
+  const rsecs = song ? song.dur + .25 : secs;
+  const bps = rsecs <= 60 ? 12e6 : rsecs <= 180 ? 8e6 : 6e6;
   let r;
-  try { r = new MediaRecorder(cv.captureStream(30), { mimeType: mime, videoBitsPerSecond: 14e6 }); }
-  catch (e) { msg.textContent = tr('Die Aufnahme konnte nicht starten.'); return; }
+  try {
+    if (song && !ensureAudio()) throw new Error('no audio');
+    const stream = cv.captureStream(30);
+    if (song) recDest.stream.getAudioTracks().forEach(tk => stream.addTrack(tk));
+    r = new MediaRecorder(stream, Object.assign({ mimeType: mime, videoBitsPerSecond: bps }, song ? { audioBitsPerSecond: 192000 } : {}));
+  } catch (e) { msg.textContent = tr('Die Aufnahme konnte nicht starten.'); return; }
   const chunks = [], wasPlaying = state.playing;
   r.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   r.onstop = () => {
     const cancelled = rec && rec.cancel;
+    if (song) { audio.pause(); if (monitor) monitor.gain.value = 1; }
+    releaseScreen();
     rec = null; state.playing = wasPlaying; syncPlay();
     $('prog').firstElementChild.style.setProperty('--w', '0%');
     $('recBtn').textContent = tr('Neu aufnehmen');
@@ -1419,8 +1521,11 @@ function startRec() {
   };
   res.replaceChildren(); msg.textContent = '';
   state.playing = true; syncPlay();
-  rec = { r, secs, start: performance.now(), stopping: false, cancel: false, loop: $('loopSw').checked };
-  r.start();
+  rec = { r, secs: rsecs, start: performance.now(), stopping: false, cancel: false, loop: song ? false : $('loopSw').checked };
+  if (song) { monitor.gain.value = 0; audio.currentTime = 0; }
+  holdScreen();
+  r.start(rsecs > 90 ? 2000 : undefined);
+  if (song) audio.play().catch(() => {});
   $('recBtn').textContent = tr('Abbrechen');
 }
 function buildLayerChips() {
@@ -1434,6 +1539,7 @@ function refreshExport() {
   let t = tr('Grundfarbe') + ': ' + (state.transp ? 'transparent' : state.col.bg.toUpperCase());
   if (state.transp && mode === 1) t += tr('. Transparentes Video gibt es nur als WebM in Chrome. Sonst hilft »Key-Grün als Hintergrund«.');
   if (state.layer === 2 && !state.bgfx) t += tr('. Wähle zuerst unter »Hintergrund« eine Animation.');
+  if (state.song && mode === 1) t += ' · ' + tr('Aufnahme = Songlänge') + ' (' + fmtTime(state.song.dur) + ')';
   $('expInfo').textContent = t;
 }
 buildChips($('expMode'), [{ label: tr('Bild (PNG)') }, { label: 'Video' }], () => mode, i => {
@@ -1441,7 +1547,7 @@ buildChips($('expMode'), [{ label: tr('Bild (PNG)') }, { label: 'Video' }], () =
   if (i === 0) showPng(); else res.replaceChildren();
   refreshExport();
 });
-const buildDur = () => $('expDur').replaceChildren(slider({ id: 's-dur', label: tr('Dauer'), min: 2, max: 60, step: 1, value: secs, fmt: v => v + ' s', onInput: v => { secs = v; } }));
+const buildDur = () => $('expDur').replaceChildren(slider({ id: 's-dur', label: tr('Dauer'), min: 2, max: 300, step: 1, value: secs, fmt: v => v + ' s', onInput: v => { secs = v; } }));
 buildDur();
 $('recBtn').addEventListener('click', startRec);
 $('saveBtn').addEventListener('click', () => {
@@ -1452,12 +1558,156 @@ $('saveBtn').addEventListener('click', () => {
     refreshExport();
   });
   state.layer = 0; buildLayerChips();
+  { const hs = !!state.song; $('expDur').hidden = hs; $('loopSw').parentElement.hidden = hs; $('loopHint').hidden = hs; }
   showPng(); refreshExport();
   if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
 });
 $('dlgClose').addEventListener('click', () => dlg.close ? dlg.close() : dlg.removeAttribute('open'));
 dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
 dlg.addEventListener('close', () => { stopRec(true); state.layer = 0; dirty = true; });
+
+/* ---------- Musik ---------- */
+const audio = new Audio();
+audio.preload = 'auto';
+let actx = null, analyser = null, monitor = null, recDest = null, freqBuf = null, songUrl = null, seekEl = null, wake = null;
+const fmtTime = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+function ensureAudio() {
+  if (actx) { if (actx.state === 'suspended') actx.resume(); return true; }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return false;
+  actx = new AC();
+  const src = actx.createMediaElementSource(audio);
+  analyser = actx.createAnalyser(); analyser.fftSize = 1024; analyser.smoothingTimeConstant = .2;
+  monitor = actx.createGain(); recDest = actx.createMediaStreamDestination();
+  src.connect(analyser); src.connect(monitor); monitor.connect(actx.destination); src.connect(recDest);
+  freqBuf = new Uint8Array(analyser.frequencyBinCount);
+  return true;
+}
+async function holdScreen() { try { if (navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); } catch (e) { /* optional */ } }
+function releaseScreen() { try { if (wake) wake.release(); } catch (e) { /* optional */ } wake = null; }
+
+/* Pegel aus dem Song: automatisch normalisiert, Empfindlichkeit und Glättung einstellbar */
+function updateReact() {
+  const m = state.music;
+  if (!state.song || !analyser || audio.paused) { m.react *= .88; }
+  else {
+    analyser.getByteFrequencyData(freqBuf);
+    const [a, b] = [[1, 4], [4, 40], [40, 200], [1, 200]][m.src];
+    let sum = 0;
+    for (let i = a; i < b; i++) sum += freqBuf[i];
+    const raw = sum / (b - a) / 255;
+    m.peak = Math.max(raw, m.peak * .998);
+    const v = Math.pow(Math.min(1, raw / Math.max(m.peak, .12)), 2.4 - 1.7 * m.sens);
+    m.react += (v - m.react) * (v > m.react ? .95 - .55 * m.smooth : .6 - .54 * m.smooth);
+  }
+  if (!$('musicBody').hidden) {
+    $('meter').firstElementChild.style.width = Math.round(m.react * 100) + '%';
+    if (seekEl && !seekEl.contains(document.activeElement)) seekEl.setValue(audio.currentTime);
+  }
+}
+function syncSongBtn() {
+  const b = $('songPlay'), t = tr(audio.paused ? 'Abspielen' : 'Pause');
+  b.innerHTML = audio.paused ? ICON_PLAY : ICON_PAUSE; b.title = t; b.setAttribute('aria-label', t);
+}
+function buildSeek() {
+  seekEl = slider({ id: 's-seek', label: tr('Zeit'), min: 0, max: state.song ? state.song.dur : 1, step: .1, value: audio.currentTime || 0, fmt: fmtTime, onInput: v => { audio.currentTime = v; } });
+  $('seekBox').replaceChildren(seekEl);
+}
+function buildMusic() {
+  const m = state.music;
+  buildChips($('srcChips'), ['Bass', 'Mitten', 'Höhen', 'Alles'].map(l => ({ label: tr(l) })), () => m.src, i => { m.src = i; m.peak = .12; });
+  const box = $('tgtChips'); box.replaceChildren();
+  [['Effekt', 'tgtFx'], ['Hintergrund', 'tgtBg'], ['Puls', 'tgtPulse']].forEach(([l, k]) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = tr(l);
+    b.setAttribute('aria-pressed', m[k]);
+    b.addEventListener('click', () => { m[k] = !m[k]; b.setAttribute('aria-pressed', m[k]); dirty = true; });
+    box.append(b);
+  });
+  $('reactSliders').replaceChildren(
+    slider({ id: 's-sens', label: tr('Empfindlichkeit'), min: 0, max: 1, step: .01, value: m.sens, fmt: fmtPct, onInput: v => { m.sens = v; } }),
+    slider({ id: 's-smooth', label: tr('Glättung'), min: 0, max: 1, step: .01, value: m.smooth, fmt: fmtPct, onInput: v => { m.smooth = v; } }));
+  buildSeek(); syncSongBtn();
+}
+$('songBtn').addEventListener('click', () => $('songFile').click());
+$('songFile').addEventListener('change', e => {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  if (songUrl) URL.revokeObjectURL(songUrl);
+  audio.pause(); songUrl = URL.createObjectURL(f); audio.src = songUrl;
+  state.songName = f.name.replace(/\.[^.]+$/, '');
+  $('songInfo').hidden = false; $('songInfo').textContent = '…';
+});
+audio.addEventListener('loadedmetadata', () => {
+  if (!isFinite(audio.duration)) return;
+  state.song = { dur: audio.duration, name: state.songName };
+  $('songInfo').textContent = state.songName + ' · ' + fmtTime(audio.duration);
+  $('musicBody').hidden = false; $('songBtn').textContent = tr('Anderen Song laden');
+  buildSeek(); syncSongBtn(); updateLyrics();
+});
+audio.addEventListener('error', () => { $('songInfo').hidden = false; $('songInfo').textContent = tr('Der Song konnte nicht gelesen werden.'); });
+audio.addEventListener('play', syncSongBtn); audio.addEventListener('pause', syncSongBtn);
+$('songPlay').addEventListener('click', () => {
+  if (!state.song || !ensureAudio()) return;
+  if (audio.paused) audio.play().catch(() => {}); else audio.pause();
+});
+
+/* ---------- Lyrics: Zeile für Zeile, Einlauf-Stile, Keywords ---------- */
+const vis = s => s.replace(/\*/g, '');
+const splitMid = s => {
+  const w = s.split(' '); let best = 1, bd = 1e9;
+  for (let i = 1; i < w.length; i++) {
+    const d = Math.abs(vis(w.slice(0, i).join(' ')).length - vis(w.slice(i).join(' ')).length);
+    if (d < bd) { bd = d; best = i; }
+  }
+  let a = w.slice(0, best).join(' '), b = w.slice(best).join(' ');
+  if ((a.match(/\*/g) || []).length % 2) { a += '*'; b = '*' + b; }   // Keyword über den Umbruch hinweg
+  return [a, b];
+};
+const wrapLines = s => (vis(s).length <= 24 || !s.includes(' ')) ? s : splitMid(s).join('\n');
+function splitLine(line) {
+  if (vis(line).length <= 48) return [line];
+  const parts = line.replace(/([,;:.!?])\s+/g, '$1\u0001').split('\u0001');
+  const out = []; let cur = '';
+  parts.forEach(p => {
+    if (cur && vis(cur + ' ' + p).length > 48) { out.push(cur); cur = p; } else cur = cur ? cur + ' ' + p : p;
+  });
+  if (cur) out.push(cur);
+  return out.flatMap(o => (vis(o).length <= 48 || !o.includes(' ')) ? [o] : splitMid(o));
+}
+function updateLyrics() {
+  const L = state.lyr, items = [];
+  L.text.split(/\n+/).forEach(raw => { const line = raw.trim(); if (line) splitLine(line).forEach(p => items.push(wrapLines(p))); });
+  L.items = items; L.idx = 0;
+  $('lyInfo').textContent = items.length ? items.length + ' ' + tr('Bilder') : '';
+  drawText();
+}
+const hashI = n => { const x = Math.sin(n * 91.3 + 7.1) * 43758.5; return x - Math.floor(x); };
+function capFrame() {
+  const L = state.lyr, cp = state.cap, n = L.items.length;
+  cp.on = L.on && n > 0;
+  if (!cp.on) return;
+  const song = state.song, T = song ? audio.currentTime : state.t;
+  const spread = song && L.spread;
+  const dur = spread ? Math.max(.8, song.dur / n) : L.per;
+  const raw = Math.floor(T / dur);
+  const i = spread ? Math.min(n - 1, raw) : ((raw % n) + n) % n;
+  const loc = Math.max(0, T - raw * dur);
+  if (i !== L.idx) { L.idx = i; drawText(); }
+  const inT = Math.min(.6, dur * .25), outT = Math.min(.5, dur * .2);
+  cp.tr = loc < inT ? 1 - smooth(0, 1, loc / inT) : loc > dur - outT ? smooth(0, 1, (loc - (dur - outT)) / outT) : 0;
+  cp.style = L.style === 5 ? Math.floor(hashI(i) * 5) : L.style;
+}
+const LY_STYLES = ['Glitch', 'Welle', 'Blende', 'Zersprengen', 'Punkte', 'Zufall'];
+function buildLyrics() {
+  const L = state.lyr;
+  buildChips($('lyStyle'), LY_STYLES.map(l => ({ label: tr(l) })), () => L.style, i => { L.style = i; dirty = true; });
+  $('lySliders').replaceChildren(slider({ id: 's-per', label: tr('Sekunden pro Zeile'), min: 1, max: 12, step: .5, value: L.per, fmt: v => v.toFixed(1) + ' s', onInput: v => { L.per = v; } }));
+  $('lyKw').value = L.kc;
+}
+$('lyOn').addEventListener('change', e => { state.lyr.on = e.target.checked; $('lyBody').hidden = !state.lyr.on; updateLyrics(); });
+$('lyText').addEventListener('input', e => { state.lyr.text = e.target.value; updateLyrics(); });
+$('lySpread').addEventListener('change', e => { state.lyr.spread = e.target.checked; });
+$('lyKw').addEventListener('input', e => { state.lyr.kc = e.target.value; dirty = true; });
 
 /* ---------- Startseite: zeigt die App selbst in Bewegung ---------- */
 const cover = $('cover'), cvc = $('coverCv'), cctx = cvc.getContext('2d');
@@ -1529,11 +1779,13 @@ function setLang(l) {
   try { localStorage.setItem('xm-lang', l); } catch (e) { /* ohne Speicher */ }
   if (dlg.open) dlg.close();
   applyStatic();
-  buildTypeSliders(); buildPos(); buildFxGrid(); buildSliders(); buildSwatches(); buildColorSliders(); buildBg(); buildDur(); syncPlay(); syncKeyBtn();
+  buildTypeSliders(); buildPos(); buildFxGrid(); buildSliders(); buildSwatches(); buildColorSliders(); buildBg(); buildDur(); buildMusic(); buildLyrics(); syncPlay(); syncKeyBtn();
+  if (state.song) $('songBtn').textContent = tr('Anderen Song laden');
+  if (state.lyr.items.length) $('lyInfo').textContent = state.lyr.items.length + ' ' + tr('Bilder');
 }
 document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => setLang(b.dataset.lang)));
 applyStatic();
-buildTypeSliders(); buildPos(); buildFxGrid(); buildSliders(); buildSwatches(); buildColorSliders(); buildBg(); applyColors(); syncPlay(); syncKeyBtn();
+buildTypeSliders(); buildPos(); buildFxGrid(); buildSliders(); buildSwatches(); buildColorSliders(); buildBg(); $('lyText').value = state.lyr.text; buildMusic(); buildLyrics(); applyColors(); syncPlay(); syncKeyBtn();
 setFormat(0);
 document.fonts.load(`${FONTS[0].w} 48px ${FONTS[0].fam}`, state.text)
   .then(() => document.fonts.ready).then(drawText).catch(() => {});
