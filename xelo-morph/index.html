@@ -51,7 +51,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; }
 
 /* Kopfzeile */
 .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 80px; flex: none; }
-.mark { margin: 0; font: 700 26px/1 var(--display); letter-spacing: .22em; text-transform: uppercase; }
+.mark { margin: 0; font: 700 28px/1 var(--display); letter-spacing: .05em; text-transform: uppercase; }
 .mark b { color: var(--accent); }
 .mark span { font-weight: 400; color: var(--fg-dim); }
 
@@ -59,7 +59,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; }
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   height: 44px; padding: 0 20px; border-radius: 14px;
   background: var(--btn); box-shadow: var(--raise-sm); color: var(--fg);
-  font: 700 15px/1 var(--display); letter-spacing: .12em; text-transform: uppercase; text-decoration: none;
+  font: 700 16px/1 var(--display); letter-spacing: .07em; text-transform: uppercase; text-decoration: none;
   transition: box-shadow .15s, color .15s, filter .15s;
 }
 .btn:hover { color: #fff; filter: brightness(1.12); }
@@ -97,7 +97,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; }
   scrollbar-width: thin; scrollbar-color: #3a3f4b transparent;
 }
 .panel section { display: flex; flex-direction: column; gap: 20px; }
-.h { margin: 0; font: 700 17px/1 var(--display); letter-spacing: .2em; text-transform: uppercase; color: var(--fg); }
+.h { margin: 0; font: 700 18px/1 var(--display); letter-spacing: .09em; text-transform: uppercase; color: var(--fg); }
 textarea {
   width: 100%; resize: none; background: var(--bg); color: var(--fg); border: 0; border-radius: 16px;
   padding: 14px 16px; font: 500 16px/1.4 var(--body); box-shadow: var(--inset-sm);
@@ -141,13 +141,13 @@ textarea:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
   display: grid; place-content: center; text-align: center; gap: 6px; pointer-events: none;
 }
 .d-disc output { font: 700 42px/1 var(--display); letter-spacing: .04em; font-variant-numeric: tabular-nums; }
-.d-disc small { font-size: 12px; line-height: 1; letter-spacing: .12em; text-transform: uppercase; color: var(--fg-dim); }
+.d-disc small { font-size: 12px; line-height: 1; letter-spacing: .08em; text-transform: uppercase; color: var(--fg-dim); }
 
 /* Schieberegler */
 .sliders { display: flex; flex-direction: column; gap: 22px; }
 .sl { display: flex; flex-direction: column; gap: 4px; }
 .sl-head { display: flex; justify-content: space-between; align-items: baseline; }
-.sl label { font: 400 15px/1 var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--fg-dim); }
+.sl label { font: 400 16px/1 var(--display); letter-spacing: .07em; text-transform: uppercase; color: var(--fg-dim); }
 .sl output { font-size: 13px; color: var(--fg); font-variant-numeric: tabular-nums; }
 input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 32px; margin: 0; background: transparent; cursor: pointer; --p: 50%; }
 input[type=range]:focus-visible { outline: none; }
@@ -167,7 +167,7 @@ input[type=range]:focus-visible::-moz-range-thumb { outline: 2px solid var(--acc
 .sw[aria-pressed="true"] { box-shadow: var(--inset-sm), 0 0 0 2px var(--accent); }
 
 .cf { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.cf > label { font: 400 15px/1 var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--fg-dim); }
+.cf > label { font: 400 16px/1 var(--display); letter-spacing: .07em; text-transform: uppercase; color: var(--fg-dim); }
 .cf-ctl { display: flex; align-items: center; gap: 14px; }
 input[type=color] { -webkit-appearance: none; appearance: none; width: 46px; height: 38px; padding: 0; border: 0; border-radius: 12px; background: var(--btn); box-shadow: var(--raise-sm); cursor: pointer; }
 input[type=color]::-webkit-color-swatch-wrapper { padding: 6px; }
@@ -190,7 +190,7 @@ input[type=color]::-moz-color-swatch { border: 0; border-radius: 6px; }
 dialog { background: var(--face); color: var(--fg); border: 0; border-radius: 28px; padding: 28px; width: min(92vw, 620px); max-height: 92dvh; overflow: auto; box-shadow: var(--raise), 0 30px 80px rgba(0, 0, 0, .6); }
 dialog::backdrop { background: rgba(8, 9, 12, .72); }
 .dlg-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; }
-.dlg-head h2 { margin: 0; font: 700 20px/1 var(--display); letter-spacing: .18em; text-transform: uppercase; }
+.dlg-head h2 { margin: 0; font: 700 21px/1 var(--display); letter-spacing: .09em; text-transform: uppercase; }
 .hint { margin: 16px 0 0; color: var(--fg-dim); font-size: 14px; max-width: 60ch; }
 
 /* Handy: Vorschau bleibt oben stehen, Regler scrollen darunter */
@@ -322,7 +322,7 @@ MORPH</textarea>
     <p class="hint" id="expMsg"></p>
   </div>
   <div class="result" id="expResult"></div>
-  <p class="hint">Der Knopf »Datei laden« funktioniert, wenn du die App lokal öffnest. In der Vorschau im Browser hilft Gedrückthalten auf iPhone oder Rechtsklick am Mac.</p>
+  <p class="hint">»Datei laden« öffnet das Speichern-Fenster deines Geräts. Auf dem iPhone landen Bilder und Videos dort über »Bild sichern« oder »Video sichern« in Fotos.</p>
 </dialog>
 
 <script>
@@ -377,7 +377,7 @@ const state = {
   fx: 0, vals: defaults(), pal: 0, fmt: 0,
   col: { bg: '#0c0c0e', c1: '#efe9dc', c2: '#b7ab92', oc: '#b7ab92' },
   angle: 120, ow: 0, hollow: false, transp: false,
-  bgfx: 0, bgp: [[], [.5, .5, .5, .5, .6], [.5, .5, .5, .5, .6], [.5, .5, .5, .5, .6], [.5, .5, .5, .5, .6]], bga: '#b7ab92', bgb: '#efe9dc', layer: 0,
+  bgfx: 0, bgp: [[], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1]], bga: '#b7ab92', bgb: '#efe9dc', layer: 0,
   playing: !reduced, t: 0,
 };
 let rec = null;
@@ -399,7 +399,7 @@ const FS = `precision highp float;
 uniform sampler2D u_tex; uniform vec2 u_res; uniform float u_time; uniform int u_fx;
 uniform vec4 u_p; uniform vec3 u_bg; uniform vec3 u_c1; uniform vec3 u_c2; uniform vec3 u_sc;
 uniform float u_ang; uniform float u_ow; uniform float u_hollow; uniform float u_transp; uniform float u_loop; uniform float u_solid;
-uniform float u_bgfx; uniform vec3 u_bp; uniform vec2 u_bq; uniform vec3 u_ba; uniform vec3 u_bb; uniform float u_showbg; uniform float u_showtxt;
+uniform float u_bgfx; uniform float u_bo; uniform vec3 u_bp; uniform vec2 u_bq; uniform vec3 u_ba; uniform vec3 u_bb; uniform float u_showbg; uniform float u_showtxt;
 varying vec2 v_uv;
 
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -426,14 +426,16 @@ float bgI(){ return mix(.45, 1.5, u_bp.z); }
 
 /* 1 Punktfeld: Raster aus Punkten, das sich wie ein Tuch wellt */
 vec2 dfield(vec2 w, float ph){
-  float fm = mix(.6, 1.9, u_bq.y);
-  float am = mix(.03, .11, u_bq.y);
+  float fm = mix(.6, 1.5, u_bq.y);
+  float am = mix(.025, .075, u_bq.y);
   return vec2(sin(w.y * 2.6 * fm + ph + sin(w.x * 1.9 * fm + ph * 2.) * 1.4), sin(w.x * 2.2 * fm - ph + sin(w.y * 1.7 * fm - ph) * 1.2)) * am;
 }
 vec4 bgDots(vec2 p, float t){
   float ph = t * sp(mix(.2, 2., u_bp.x));
   float s = mix(.05, .022, u_bp.y);
-  vec2 ci = floor((p - dfield(p, ph)) / s);
+  vec2 q0 = p;
+  q0 = p - dfield(q0, ph); q0 = p - dfield(q0, ph); q0 = p - dfield(q0, ph);
+  vec2 ci = floor(q0 / s);
   float cov = 0.;
   for (int j = -1; j <= 1; j++) {
     for (int i = -1; i <= 1; i++) {
@@ -498,10 +500,10 @@ vec4 bgBars(vec2 p, float t){
     float fi = float(i);
     float h1 = hash(vec2(fi, 1.7)), h2 = hash(vec2(fi, 3.1)), h3 = hash(vec2(fi, 7.7)), h4 = hash(vec2(fi, 9.3));
     if (h4 > mix(.3, 1.05, u_bp.y)) continue;
-    float x = (h1 - .5) * asp * 1.1 + mix(.01, .25, u_bq.y) * sin(ph * (1. + floor(h2 * 2.)) + h3 * 6.2831853);
+    float x = ((fi + h1 * .8) / 22. - .5) * asp * 1.1 + mix(.01, .25, u_bq.y) * sin(ph * (1. + floor(h2 * 2.)) + h3 * 6.2831853);
     float w = mix(.003, .055, h2 * h2) * mix(.5, 2., u_bq.x);
     float yc = (h3 - .5) * .8 + mix(.05, .5, u_bq.y) * sin(ph * (1. + floor(h4 * 3.)) + h1 * 6.2831853);
-    float hl = mix(.12, 1., 1. - h2);
+    float hl = mix(.3, 1.2, 1. - h2);
     float dx = (p.x - x) / w, dy = (p.y - yc) / hl;
     float v = exp(-dx * dx) * exp(-dy * dy) * mix(.5, 1., h3);
     vec3 col = mix(u_ba, u_bb, h2);
@@ -515,12 +517,14 @@ vec4 bgBars(vec2 p, float t){
 vec4 bgSpheres(vec2 p, float t){
   float ph = t * sp(mix(.12, 1., u_bp.x));
   vec3 acc = vec3(0.); float aa = 0.;
-  for (int i = 0; i < 5; i++) {
+  float asp = u_res.x / u_res.y;
+  for (int i = 0; i < 9; i++) {
     float fi = float(i);
-    if (hash(vec2(fi, 2.9)) > mix(.25, 1.05, u_bp.y)) continue;
+    if (hash(vec2(fi, 2.9)) > mix(.35, 1.05, u_bp.y)) continue;
     float h = hash(vec2(fi, 4.2)), h2 = hash(vec2(fi, 8.1));
-    float R = mix(.12, .27, h) * mix(.5, 1.6, u_bq.x);
-    vec2 c = vec2((fi - 2.) * .2 + mix(.02, .2, u_bq.y) * sin(ph * (1. + floor(h * 2.)) + fi * 1.3), mix(.05, .3, u_bq.y) * sin(ph * (1. + floor(h2 * 2.)) + fi * 1.9));
+    float R = mix(.14, .3, h) * mix(.5, 1.6, u_bq.x) * mix(1., asp, .5);
+    vec2 c0 = vec2((fract(fi * .7548777 + .13) - .5) * asp * 1.05, (fract(fi * .5698403 + .41) - .5) * 1.05);
+    vec2 c = c0 + vec2(mix(.02, .2, u_bq.y) * sin(ph * (1. + floor(h * 2.)) + fi * 1.3), mix(.02, .2, u_bq.y) * sin(ph * (1. + floor(h2 * 2.)) + fi * 1.9));
     vec2 q = (p - c) / R;
     float d = length(q);
     float ring = (1. - smoothstep(0., .035, abs(d - 1.))) * .9;
@@ -620,6 +624,7 @@ void main(){
     else if (u_bgfx < 2.5) b = bgNet(p, t);
     else if (u_bgfx < 3.5) b = bgBars(p, t);
     else b = bgSpheres(p, t);
+    b.a *= u_bo;
     dst = vec4(b.rgb * b.a, b.a) + dst * (1. - b.a);
   }
   dst.rgb = tc * vec3(fr, fg, fb) + dst.rgb * (1. - vec3(fr, fg, fb));
@@ -650,7 +655,7 @@ const loc = gl.getAttribLocation(prog, 'a');
 gl.enableVertexAttribArray(loc);
 gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
 const U = {};
-['u_tex', 'u_res', 'u_time', 'u_fx', 'u_p', 'u_bg', 'u_c1', 'u_c2', 'u_sc', 'u_ang', 'u_ow', 'u_hollow', 'u_transp', 'u_loop', 'u_solid', 'u_bgfx', 'u_bp', 'u_bq', 'u_ba', 'u_bb', 'u_showbg', 'u_showtxt'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
+['u_tex', 'u_res', 'u_time', 'u_fx', 'u_p', 'u_bg', 'u_c1', 'u_c2', 'u_sc', 'u_ang', 'u_ow', 'u_hollow', 'u_transp', 'u_loop', 'u_solid', 'u_bgfx', 'u_bo', 'u_bp', 'u_bq', 'u_ba', 'u_bb', 'u_showbg', 'u_showtxt'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
 const texture = gl.createTexture();
 gl.bindTexture(gl.TEXTURE_2D, texture);
 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -854,9 +859,10 @@ function render() {
   const pfx = state.fx >= 4, e = pfx ? particleE() : 0;
   gl.uniform1f(U.u_loop, rec && rec.loop ? rec.secs : 0);
   gl.uniform1f(U.u_bgfx, state.bgfx);
-  const B = state.bgp[state.bgfx].length ? state.bgp[state.bgfx] : [.5, .5, .5, .5, .6];
+  const B = state.bgp[state.bgfx].length ? state.bgp[state.bgfx] : [.5, .5, .5, .5, .6, 1];
   gl.uniform3f(U.u_bp, B[0], B[2], B[4]);
   gl.uniform2f(U.u_bq, B[1], B[3]);
+  gl.uniform1f(U.u_bo, B[5]);
   gl.uniform3fv(U.u_ba, hex(state.bga));
   gl.uniform3fv(U.u_bb, hex(state.bgb));
   gl.uniform1f(U.u_showbg, state.layer !== 1 ? 1 : 0);
@@ -1048,10 +1054,10 @@ const BG_NAMES = ['Keiner', 'Punktfeld', 'Netz', 'Lichtbalken', 'Kugeln'];
 function syncBg() { const on = state.bgfx > 0; $('bgSliders').hidden = !on; $('bgColors').hidden = !on; }
 const BG_LABELS = [
   [],
-  ['Tempo', 'Punktgröße', 'Dichte', 'Wellenstärke', 'Helligkeit'],
-  ['Tempo', 'Liniendicke', 'Dichte', 'Schwebebewegung', 'Helligkeit'],
-  ['Tempo', 'Breite', 'Anzahl', 'Schwingung', 'Helligkeit'],
-  ['Tempo', 'Größe', 'Anzahl', 'Schwebebewegung', 'Helligkeit'],
+  ['Tempo', 'Punktgröße', 'Dichte', 'Wellenstärke', 'Helligkeit', 'Deckkraft'],
+  ['Tempo', 'Liniendicke', 'Dichte', 'Schwebebewegung', 'Helligkeit', 'Deckkraft'],
+  ['Tempo', 'Breite', 'Anzahl', 'Schwingung', 'Helligkeit', 'Deckkraft'],
+  ['Tempo', 'Größe', 'Anzahl', 'Schwebebewegung', 'Helligkeit', 'Deckkraft'],
 ];
 function buildBgSliders() {
   const i0 = state.bgfx;
@@ -1071,7 +1077,14 @@ $('cBb').addEventListener('input', e => { state.bgb = e.target.value; dirty = tr
 /* ---------- Export ---------- */
 const dlg = $('saveDlg'), res = $('expResult');
 let mode = 0, secs = 5;
-function setResult(kind, url, ext) {
+let DL = null;
+try { window.claude?.use?.('downloads').then(d => { DL = d; }).catch(() => {}); } catch (e) { /* lokal: normaler Download */ }
+const dataUrlToBlob = u => {
+  const [h, b] = u.split(','), bin = atob(b), arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return new Blob([arr], { type: h.slice(5, h.indexOf(';')) });
+};
+function setResult(kind, url, ext, blob) {
   res.replaceChildren();
   const el = document.createElement(kind);
   el.src = url;
@@ -1080,6 +1093,17 @@ function setResult(kind, url, ext) {
   else Object.assign(el, { controls: true, loop: true, muted: true, autoplay: true, playsInline: true });
   const a = document.createElement('a');
   a.className = 'btn'; a.href = url; a.download = 'xelo-morph.' + ext; a.textContent = 'Datei laden';
+  a.addEventListener('click', async e => {
+    if (!DL) return;                       // lokal geöffnet: der Link lädt direkt
+    e.preventDefault();
+    try {
+      await DL.save({ filename: 'xelo-morph.' + ext, data: blob || dataUrlToBlob(url) });
+      a.textContent = 'Gespeichert';
+    } catch (err) {
+      a.textContent = err && err.code === 'declined' ? 'Datei laden' : 'Speichern nicht möglich';
+    }
+    setTimeout(() => { a.textContent = 'Datei laden'; }, 2500);
+  });
   res.append(el, a);
 }
 function showPng() { render(); setResult('img', cv.toDataURL('image/png'), 'png'); }
@@ -1113,7 +1137,8 @@ function startRec() {
     $('recBtn').textContent = 'Neu aufnehmen';
     if (cancelled) { msg.textContent = ''; return; }
     const type = mime.split(';')[0];
-    setResult('video', URL.createObjectURL(new Blob(chunks, { type })), type === 'video/mp4' ? 'mp4' : 'webm');
+    const vb = new Blob(chunks, { type });
+    setResult('video', URL.createObjectURL(vb), type === 'video/mp4' ? 'mp4' : 'webm', vb);
     msg.textContent = '';
   };
   res.replaceChildren(); msg.textContent = '';
