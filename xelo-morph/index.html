@@ -218,7 +218,7 @@ input[type=color]::-moz-color-swatch { border: 0; border-radius: 6px; }
 .sub { margin: 0; font: 400 16px/1 var(--display); letter-spacing: .07em; text-transform: uppercase; color: var(--fg-dim); }
 .meter { height: 8px; border-radius: 4px; background: var(--bg); box-shadow: var(--inset-sm); overflow: hidden; }
 .meter i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 4px; }
-#lyText { min-height: 140px; resize: vertical; }
+#lyDlg #lyText { width: 100%; height: min(46dvh, 360px); resize: none; }
 
 /* Startseite */
 .logo-btn { background: none; padding: 0; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; cursor: pointer; }
@@ -334,14 +334,13 @@ MORPH</textarea>
         <h2 class="h">Lyrics</h2>
         <label class="switch"><input type="checkbox" id="lyOn"><span data-t>Lyrics-Modus</span></label>
         <div id="lyBody" class="stack" hidden>
-          <textarea id="lyText" rows="6" maxlength="8000" spellcheck="false" aria-label="Lyrics"></textarea>
+          <div class="row-actions"><button class="btn" id="lyEdit" type="button" data-t>Lyrics bearbeiten</button></div>
+          <p class="hint" style="margin:0" id="lyInfo"></p>
           <p class="sub" data-t>Einlauf</p>
           <div class="chips" id="lyStyle" role="group" aria-label="Einlauf"></div>
           <div class="sliders" id="lySliders"></div>
           <label class="switch"><input type="checkbox" id="lySpread" checked><span data-t>Über Songlänge verteilen</span></label>
           <div class="cf"><label for="lyKw" data-t>Keyword-Farbe</label><div class="cf-ctl"><input type="color" id="lyKw"></div></div>
-          <p class="hint" style="margin:0" data-t>Eine Zeile ergibt ein Bild. Angaben in eckigen Klammern wie [Verse] werden entfernt. Mit *Sternchen* markierst du Keywords, sie bekommen die Keyword-Farbe. Das gilt auch im normalen Textfeld.</p>
-          <p class="hint" style="margin:0" id="lyInfo"></p>
         </div>
       </section>
 
@@ -356,7 +355,7 @@ MORPH</textarea>
       <section>
         <h2 class="h" data-t>Musik</h2>
         <div class="row-actions"><button class="btn" id="songBtn" type="button" data-t>Song laden</button></div>
-        <input type="file" id="songFile" accept="audio/*" hidden>
+        <input type="file" id="songFile" hidden>
         <p class="hint" id="songInfo" style="margin:0" hidden></p>
         <div id="musicBody" class="stack" hidden>
           <div class="row-actions"><button class="icon-btn" id="songPlay" type="button"></button></div>
@@ -432,6 +431,21 @@ MORPH</textarea>
     </aside>
   </main>
 </div>
+
+<dialog id="lyDlg" aria-labelledby="lyDlgTitle">
+  <div class="dlg-head">
+    <h2 id="lyDlgTitle">Lyrics</h2>
+    <button class="icon-btn" id="lyClose" type="button" title="Schließen" aria-label="Schließen">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>
+    </button>
+  </div>
+  <textarea id="lyText" rows="10" maxlength="8000" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" aria-label="Lyrics"></textarea>
+  <div class="row-actions" style="margin-top:16px">
+    <button class="btn primary" id="lyDone" type="button" data-t>Fertig</button>
+    <button class="btn" id="lyClear" type="button" data-t>Leeren</button>
+  </div>
+  <p class="hint" data-t>Eine Zeile ergibt ein Bild. Angaben in eckigen Klammern wie [Verse] werden entfernt. Mit *Sternchen* markierst du Keywords, sie bekommen die Keyword-Farbe. Das gilt auch im normalen Textfeld.</p>
+</dialog>
 
 <dialog id="saveDlg" aria-labelledby="saveTitle">
   <div class="dlg-head">
@@ -523,7 +537,9 @@ const EN = {
  "Musik": "Music", "Song laden": "Load song", "Anderen Song laden": "Load another song", "Reagiert auf": "Reacts to",
  "Mitten": "Mids", "Höhen": "Highs", "Alles": "Everything", "Steuert": "Drives", "Effekt": "Effect", "Puls": "Pulse",
  "Empfindlichkeit": "Sensitivity", "Glättung": "Smoothing", "Zeit": "Time", "Abspielen": "Play",
- "Der Song konnte nicht gelesen werden.": "Couldn’t read this audio file.", "Aufnahme = Songlänge": "Recording = song length",
+ "Der Song konnte nicht gelesen werden. Versuche MP3, M4A oder WAV.": "Couldn’t read this audio file. Try MP3, M4A or WAV.",
+ "Tippe auf Abspielen, um den Song zu laden.": "Tap play to load the song.",
+ "Lyrics bearbeiten": "Edit lyrics", "Fertig": "Done", "Leeren": "Clear", "Aufnahme = Songlänge": "Recording = song length",
  "Lyrics-Modus": "Lyrics mode", "Einlauf": "Entrance", "Blende": "Fade", "Zufall": "Random",
  "Sekunden pro Zeile": "Seconds per line", "Über Songlänge verteilen": "Spread over song length", "Keyword-Farbe": "Keyword color", "Bilder": "captions",
  "Eine Zeile ergibt ein Bild. Angaben in eckigen Klammern wie [Verse] werden entfernt. Mit *Sternchen* markierst du Keywords, sie bekommen die Keyword-Farbe. Das gilt auch im normalen Textfeld.": "One line becomes one caption. Tags in square brackets like [Verse] are removed. Mark keywords with *asterisks* to give them the keyword color. This works in the normal text field too.",
@@ -1636,6 +1652,8 @@ $('songFile').addEventListener('change', e => {
   audio.pause(); songUrl = URL.createObjectURL(f); audio.src = songUrl;
   state.songName = f.name.replace(/\.[^.]+$/, '');
   $('songInfo').hidden = false; $('songInfo').textContent = '…';
+  $('musicBody').hidden = false; audio.load();          // iOS lädt oft erst nach dem ersten Abspielen
+  setTimeout(() => { if (!state.song && !audio.error && audio.src === songUrl) $('songInfo').textContent = tr('Tippe auf Abspielen, um den Song zu laden.'); }, 2500);
 });
 audio.addEventListener('loadedmetadata', () => {
   if (!isFinite(audio.duration)) return;
@@ -1644,11 +1662,11 @@ audio.addEventListener('loadedmetadata', () => {
   $('musicBody').hidden = false; $('songBtn').textContent = tr('Anderen Song laden');
   buildSeek(); syncSongBtn(); updateLyrics();
 });
-audio.addEventListener('error', () => { $('songInfo').hidden = false; $('songInfo').textContent = tr('Der Song konnte nicht gelesen werden.'); });
+audio.addEventListener('error', () => { $('songInfo').hidden = false; $('songInfo').textContent = tr('Der Song konnte nicht gelesen werden. Versuche MP3, M4A oder WAV.'); });
 audio.addEventListener('play', syncSongBtn); audio.addEventListener('pause', syncSongBtn);
 $('songPlay').addEventListener('click', () => {
-  if (!state.song || !ensureAudio()) return;
-  if (audio.paused) audio.play().catch(() => {}); else audio.pause();
+  if (!audio.src || !ensureAudio()) return;
+  if (audio.paused) audio.play().catch(() => { if (!state.song) $('songInfo').textContent = tr('Der Song konnte nicht gelesen werden. Versuche MP3, M4A oder WAV.'); }); else audio.pause();
 });
 
 /* ---------- Lyrics: Zeile für Zeile, Einlauf-Stile, Keywords ---------- */
@@ -1678,8 +1696,12 @@ function updateLyrics() {
   const L = state.lyr, items = [];
   L.text.split(/\n+/).forEach(raw => { const line = raw.replace(/\[[^\]]*\]/g, '').replace(/\s{2,}/g, ' ').trim(); if (line) splitLine(line).forEach(p => items.push(wrapLines(p))); });
   L.items = items; L.idx = 0;
-  $('lyInfo').textContent = items.length ? items.length + ' ' + tr('Bilder') : '';
+  $('lyInfo').textContent = lyInfoText();
   drawText();
+}
+function lyInfoText() {
+  const it = state.lyr.items;
+  return it.length ? it.length + ' ' + tr('Bilder') + ' · ' + it[0].replace(/\n/g, ' ').replace(/\*/g, '') : '';
 }
 const hashI = n => { const x = Math.sin(n * 91.3 + 7.1) * 43758.5; return x - Math.floor(x); };
 function capFrame() {
@@ -1705,7 +1727,14 @@ function buildLyrics() {
   $('lyKw').value = L.kc;
 }
 $('lyOn').addEventListener('change', e => { state.lyr.on = e.target.checked; $('lyBody').hidden = !state.lyr.on; updateLyrics(); });
-$('lyText').addEventListener('input', e => { state.lyr.text = e.target.value; updateLyrics(); });
+let lyTimer = null;
+$('lyText').addEventListener('input', e => { state.lyr.text = e.target.value; clearTimeout(lyTimer); lyTimer = setTimeout(updateLyrics, 350); });
+const lyDlg = $('lyDlg');
+$('lyEdit').addEventListener('click', () => { if (lyDlg.showModal) lyDlg.showModal(); else lyDlg.setAttribute('open', ''); setTimeout(() => $('lyText').focus(), 60); });
+const closeLy = () => { if (lyDlg.close) lyDlg.close(); else lyDlg.removeAttribute('open'); };
+$('lyDone').addEventListener('click', closeLy); $('lyClose').addEventListener('click', closeLy);
+$('lyClear').addEventListener('click', () => { $('lyText').value = ''; state.lyr.text = ''; updateLyrics(); $('lyText').focus(); });
+lyDlg.addEventListener('close', () => { clearTimeout(lyTimer); updateLyrics(); });
 $('lySpread').addEventListener('change', e => { state.lyr.spread = e.target.checked; });
 $('lyKw').addEventListener('input', e => { state.lyr.kc = e.target.value; dirty = true; });
 
@@ -1781,7 +1810,7 @@ function setLang(l) {
   applyStatic();
   buildTypeSliders(); buildPos(); buildFxGrid(); buildSliders(); buildSwatches(); buildColorSliders(); buildBg(); buildDur(); buildMusic(); buildLyrics(); syncPlay(); syncKeyBtn();
   if (state.song) $('songBtn').textContent = tr('Anderen Song laden');
-  if (state.lyr.items.length) $('lyInfo').textContent = state.lyr.items.length + ' ' + tr('Bilder');
+  $('lyInfo').textContent = lyInfoText();
 }
 document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => setLang(b.dataset.lang)));
 applyStatic();
