@@ -207,6 +207,35 @@ input[type=color]::-moz-color-swatch { border: 0; border-radius: 6px; }
 .lang button[aria-pressed="true"] { background: var(--card); box-shadow: var(--inset-sm); color: var(--accent); }
 .btn[aria-pressed="true"] { background: var(--card); box-shadow: var(--inset-sm); color: var(--accent); }
 
+/* Startseite */
+.logo-btn { background: none; padding: 0; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; cursor: pointer; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+body.cover-open { overflow: hidden; }
+.cover { position: fixed; inset: 0; z-index: 60; background: var(--bg); transition: opacity .5s ease, transform .5s ease; }
+.cover.leaving { opacity: 0; transform: scale(1.03); pointer-events: none; }
+#coverCv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.cover::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(to top, rgba(8, 9, 12, .92) 0, rgba(8, 9, 12, 0) 46%), linear-gradient(to bottom, rgba(8, 9, 12, .5), rgba(8, 9, 12, 0) 20%); }
+.cover-ui { position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column; justify-content: space-between;
+  padding: max(20px, env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px)) max(32px, env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px)); }
+.cover-top { display: flex; justify-content: flex-end; }
+.cover-bottom { display: flex; flex-direction: column; align-items: center; gap: 22px; text-align: center; }
+.cover-tag { margin: 0; max-width: 34ch; font-size: 17px; line-height: 1.5; color: rgba(238, 240, 243, .86); }
+.cover-sub { margin: 0; font-size: 13px; color: var(--fg-dim); }
+.cta {
+  display: inline-flex; align-items: center; gap: 14px; height: 64px; padding: 0 36px; border-radius: 22px;
+  background: linear-gradient(145deg, #ff8236, #ef5a10); color: var(--accent-ink);
+  font: 700 23px/1 var(--display); letter-spacing: .06em; text-transform: uppercase;
+  box-shadow: var(--raise), 0 0 30px rgba(255, 106, 26, .28); animation: breathe 3.2s ease-in-out infinite;
+  transition: filter .15s, transform .15s;
+}
+.cta svg { width: 22px; height: 22px; transition: transform .2s; }
+.cta:hover { filter: brightness(1.08); }
+.cta:hover svg { transform: translateX(4px); }
+.cta:active { transform: scale(.98); }
+@keyframes breathe { 0%, 100% { box-shadow: var(--raise), 0 0 22px rgba(255, 106, 26, .2); } 50% { box-shadow: var(--raise), 0 0 40px rgba(255, 106, 26, .4); } }
+@media (prefers-reduced-motion: reduce) { .cta { animation: none; } .cover { transition: opacity .2s; } }
+
 /* Export-Fenster */
 dialog { background: var(--face); color: var(--fg); border: 0; border-radius: 28px; padding: 28px; width: min(92vw, 620px); max-height: 92dvh; overflow: auto; box-shadow: var(--raise), 0 30px 80px rgba(0, 0, 0, .6); }
 dialog::backdrop { background: rgba(8, 9, 12, .72); }
@@ -232,9 +261,30 @@ dialog::backdrop { background: rgba(8, 9, 12, .72); }
 </style>
 </head>
 <body>
+<div class="cover" id="cover" role="dialog" aria-modal="true" aria-labelledby="coverTitle">
+  <canvas id="coverCv" aria-hidden="true"></canvas>
+  <div class="cover-ui">
+    <div class="cover-top">
+      <div class="lang" role="group" aria-label="Sprache">
+        <button type="button" data-lang="en" aria-pressed="true">EN</button>
+        <button type="button" data-lang="de" aria-pressed="false">DE</button>
+      </div>
+    </div>
+    <div class="cover-bottom">
+      <h1 id="coverTitle" class="sr-only">XELO MORPH</h1>
+      <p class="cover-tag" data-t>Typografie in Bewegung. Verforme Schrift, Muster und Hintergründe direkt im Browser.</p>
+      <button class="cta" id="enterBtn" type="button">
+        <span data-t>Los geht's</span>
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h11M11 5.5 15.5 10 11 14.5"/></svg>
+      </button>
+      <p class="cover-sub" data-t>Export als PNG oder Video, auch mit transparentem Hintergrund.</p>
+    </div>
+  </div>
+</div>
+
 <div class="app">
   <header class="top">
-    <h1 class="mark"><b>Xelo</b> <span>Morph</span></h1>
+    <h1 class="mark"><button type="button" id="logoBtn" class="logo-btn" title="Startseite"><b>Xelo</b> <span>Morph</span></button></h1>
     <div class="top-r">
     <div class="lang" role="group" aria-label="Sprache">
       <button type="button" data-lang="en" aria-pressed="true">EN</button>
@@ -421,6 +471,10 @@ let rec = null;
 const $ = id => document.getElementById(id);
 /* ---------- Sprache (Englisch ist Standard) ---------- */
 const EN = {
+ "Typografie in Bewegung. Verforme Schrift, Muster und Hintergründe direkt im Browser.": "Type in motion. Warp lettering, patterns and backgrounds right in your browser.",
+ "Los geht's": "Let's morph",
+ "Export als PNG oder Video, auch mit transparentem Hintergrund.": "Export as PNG or video, with a transparent background if you like.",
+ "Startseite": "Home",
  "Exportieren": "Export",
  "Vorschau": "Preview",
  "Animierte Typografie": "Animated typography",
@@ -1031,7 +1085,7 @@ function frame(now) {
     $('prog').firstElementChild.style.setProperty('--w', Math.min(100, el / rec.secs * 100) + '%');
     if (el >= rec.secs && !rec.stopping) { rec.stopping = true; rec.r.stop(); }
   } else if (state.playing) { state.t += dt; dirty = true; }
-  if (dirty) { render(); dirty = false; }
+  if (dirty) { render(); dirty = false; if (coverOn) drawCover(); }
   requestAnimationFrame(frame);
 }
 
@@ -1399,8 +1453,56 @@ $('dlgClose').addEventListener('click', () => dlg.close ? dlg.close() : dlg.remo
 dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
 dlg.addEventListener('close', () => { stopRec(true); state.layer = 0; dirty = true; });
 
+/* ---------- Startseite: zeigt die App selbst in Bewegung ---------- */
+const cover = $('cover'), cvc = $('coverCv'), cctx = cvc.getContext('2d');
+let coverOn = true;
+const coverFmt = () => (innerHeight > innerWidth ? 2 : 0);
+function coverLook() {
+  const f = coverFmt();
+  state.size = f === 2 ? .68 : .56;
+  setFormat(f); syncFormatChips(); setPos(0, f === 2 ? -.1 : -.14); buildTypeSliders();
+}
+function drawCover() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  const W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);
+  if (cvc.width !== W || cvc.height !== H) { cvc.width = W; cvc.height = H; }
+  const sc = Math.max(W / cv.width, H / cv.height), w = cv.width * sc, h = cv.height * sc;
+  cctx.drawImage(cv, (W - w) / 2, (H - h) / 2, w, h);
+}
+function setupCover() {
+  applyPalette(3);                              // Glut
+  state.bgfx = 2; buildBg();                    // Netz
+  state.fx = 3; buildFxGrid(); buildSliders();  // Flüssig
+  state.vals[3][0] = .38; buildSliders();
+  coverLook();
+  document.body.classList.add('cover-open');
+}
+function enterApp() {
+  if (!coverOn) return;
+  coverOn = false;
+  state.size = 1; buildTypeSliders(); setFormat(0); syncFormatChips(); setPos(0, 0);
+  cover.classList.add('leaving'); document.body.classList.remove('cover-open');
+  setTimeout(() => { cover.hidden = true; }, 600);
+}
+function showCover() {
+  coverOn = true; cover.hidden = false; void cover.offsetWidth; cover.classList.remove('leaving');
+  document.body.classList.add('cover-open');
+  coverLook();
+  $('enterBtn').focus();
+}
+$('enterBtn').addEventListener('click', enterApp);
+$('logoBtn').addEventListener('click', showCover);
+addEventListener('keydown', e => { if (coverOn && e.key === 'Escape') enterApp(); });
+addEventListener('resize', () => {
+  if (!coverOn) return;
+  const f = coverFmt();
+  if (state.fmt !== f) coverLook();
+  dirty = true;
+});
+
 /* ---------- Start ---------- */
-buildChips($('formatChips'), FORMATS, () => state.fmt, setFormat);
+function syncFormatChips() { buildChips($('formatChips'), FORMATS, () => state.fmt, setFormat); }
+syncFormatChips();
 buildChips($('fontChips'), FONTS, () => state.font, i => {
   state.font = i; drawText();
   document.fonts.load(`${FONTS[i].w} 48px ${FONTS[i].fam}`, state.text).then(drawText).catch(() => {});
@@ -1429,6 +1531,8 @@ buildTypeSliders(); buildPos(); buildFxGrid(); buildSliders(); buildSwatches(); 
 setFormat(0);
 document.fonts.load(`${FONTS[0].w} 48px ${FONTS[0].fam}`, state.text)
   .then(() => document.fonts.ready).then(drawText).catch(() => {});
+setupCover();
+$('enterBtn').focus();
 requestAnimationFrame(frame);
 })();
 </script>
