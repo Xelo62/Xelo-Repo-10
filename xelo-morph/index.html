@@ -340,7 +340,7 @@ MORPH</textarea>
           <div class="sliders" id="lySliders"></div>
           <label class="switch"><input type="checkbox" id="lySpread" checked><span data-t>Über Songlänge verteilen</span></label>
           <div class="cf"><label for="lyKw" data-t>Keyword-Farbe</label><div class="cf-ctl"><input type="color" id="lyKw"></div></div>
-          <p class="hint" style="margin:0" data-t>Eine Zeile ergibt ein Bild. Mit *Sternchen* markierst du Keywords, sie bekommen die Keyword-Farbe. Das gilt auch im normalen Textfeld.</p>
+          <p class="hint" style="margin:0" data-t>Eine Zeile ergibt ein Bild. Angaben in eckigen Klammern wie [Verse] werden entfernt. Mit *Sternchen* markierst du Keywords, sie bekommen die Keyword-Farbe. Das gilt auch im normalen Textfeld.</p>
           <p class="hint" style="margin:0" id="lyInfo"></p>
         </div>
       </section>
@@ -526,7 +526,7 @@ const EN = {
  "Der Song konnte nicht gelesen werden.": "Couldn’t read this audio file.", "Aufnahme = Songlänge": "Recording = song length",
  "Lyrics-Modus": "Lyrics mode", "Einlauf": "Entrance", "Blende": "Fade", "Zufall": "Random",
  "Sekunden pro Zeile": "Seconds per line", "Über Songlänge verteilen": "Spread over song length", "Keyword-Farbe": "Keyword color", "Bilder": "captions",
- "Eine Zeile ergibt ein Bild. Mit *Sternchen* markierst du Keywords, sie bekommen die Keyword-Farbe. Das gilt auch im normalen Textfeld.": "One line becomes one caption. Mark keywords with *asterisks* to give them the keyword color. This works in the normal text field too.",
+ "Eine Zeile ergibt ein Bild. Angaben in eckigen Klammern wie [Verse] werden entfernt. Mit *Sternchen* markierst du Keywords, sie bekommen die Keyword-Farbe. Das gilt auch im normalen Textfeld.": "One line becomes one caption. Tags in square brackets like [Verse] are removed. Mark keywords with *asterisks* to give them the keyword color. This works in the normal text field too.",
  "Typografie in Bewegung. Verforme Schrift, Muster und Hintergründe direkt im Browser.": "Type in motion. Warp lettering, patterns and backgrounds right in your browser.",
  "Los geht's": "Let's morph",
  "Export als PNG oder Video, auch mit transparentem Hintergrund.": "Export as PNG or video, with a transparent background if you like.",
@@ -1676,7 +1676,7 @@ function splitLine(line) {
 }
 function updateLyrics() {
   const L = state.lyr, items = [];
-  L.text.split(/\n+/).forEach(raw => { const line = raw.trim(); if (line) splitLine(line).forEach(p => items.push(wrapLines(p))); });
+  L.text.split(/\n+/).forEach(raw => { const line = raw.replace(/\[[^\]]*\]/g, '').replace(/\s{2,}/g, ' ').trim(); if (line) splitLine(line).forEach(p => items.push(wrapLines(p))); });
   L.items = items; L.idx = 0;
   $('lyInfo').textContent = items.length ? items.length + ' ' + tr('Bilder') : '';
   drawText();
