@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -200,6 +200,13 @@ input[type=color]::-moz-color-swatch { border: 0; border-radius: 6px; }
 .result { display: flex; flex-direction: column; align-items: flex-start; gap: 18px; margin-top: 18px; }
 .result img, .result video { display: block; width: 100%; height: auto; border-radius: 14px; box-shadow: var(--inset-sm); }
 
+/* Sprache und Kopfzeile rechts */
+.top-r { display: flex; align-items: center; gap: 14px; }
+.lang { display: flex; gap: 8px; }
+.lang button { height: 36px; min-width: 44px; padding: 0 10px; border-radius: 12px; background: var(--btn); box-shadow: var(--raise-sm); font: 700 14px/1 var(--display); letter-spacing: .05em; color: var(--fg-dim); transition: color .15s, box-shadow .15s; }
+.lang button[aria-pressed="true"] { background: var(--card); box-shadow: var(--inset-sm); color: var(--accent); }
+.btn[aria-pressed="true"] { background: var(--card); box-shadow: var(--inset-sm); color: var(--accent); }
+
 /* Export-Fenster */
 dialog { background: var(--face); color: var(--fg); border: 0; border-radius: 28px; padding: 28px; width: min(92vw, 620px); max-height: 92dvh; overflow: auto; box-shadow: var(--raise), 0 30px 80px rgba(0, 0, 0, .6); }
 dialog::backdrop { background: rgba(8, 9, 12, .72); }
@@ -228,10 +235,16 @@ dialog::backdrop { background: rgba(8, 9, 12, .72); }
 <div class="app">
   <header class="top">
     <h1 class="mark"><b>Xelo</b> <span>Morph</span></h1>
+    <div class="top-r">
+    <div class="lang" role="group" aria-label="Sprache">
+      <button type="button" data-lang="en" aria-pressed="true">EN</button>
+      <button type="button" data-lang="de" aria-pressed="false">DE</button>
+    </div>
     <button class="btn primary" id="saveBtn" type="button">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8M4.5 7 8 10.5 11.5 7M2.5 13.5h11"/></svg>
-      Exportieren
+      <span data-t>Exportieren</span>
     </button>
+    </div>
   </header>
 
   <main class="layout">
@@ -247,10 +260,10 @@ dialog::backdrop { background: rgba(8, 9, 12, .72); }
 
     <aside class="panel" aria-label="Einstellungen">
       <section>
-        <label class="h" for="text">Text</label>
+        <label class="h" for="text" data-t>Text</label>
         <textarea id="text" rows="2" maxlength="60" spellcheck="false">XELO
 MORPH</textarea>
-        <div class="chips" id="fontChips" role="group" aria-label="Schrift"></div>
+        <div class="chips" id="fontChips" role="group" aria-label="Schriftart"></div>
         <div class="sliders" id="typeSliders"></div>
       </section>
 
@@ -258,34 +271,34 @@ MORPH</textarea>
         <h2 class="h">Position</h2>
         <div class="ball" id="ball" tabindex="0" role="group" aria-label="Position der Schrift"><i id="puck"></i></div>
         <div class="sliders" id="posSliders"></div>
-        <div class="row-actions"><button class="btn" id="centerBtn" type="button">Zentrieren</button></div>
-        <p class="hint" style="margin:0">Du kannst die Schrift auch direkt in der Vorschau ziehen. Doppeltippen zentriert sie.</p>
+        <div class="row-actions"><button class="btn" id="centerBtn" type="button" data-t>Zentrieren</button></div>
+        <p class="hint" style="margin:0" data-t>Du kannst die Schrift auch direkt in der Vorschau ziehen. Doppeltippen zentriert sie.</p>
       </section>
 
       <section>
-        <h2 class="h">Vorlage</h2>
+        <h2 class="h" data-t>Vorlage</h2>
         <div class="fx" id="fxGrid" role="group" aria-label="Vorlage"></div>
       </section>
 
       <section>
-        <h2 class="h">Regler</h2>
+        <h2 class="h" data-t>Regler</h2>
         <div class="dial" id="dial" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100"></div>
         <div class="sliders" id="sliders"></div>
         <div class="row-actions">
           <button class="btn" id="shuffleBtn" type="button">
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4.5h2.2c3 0 4 7 7.3 7H14M2 11.5h2.2c1 0 1.8-.7 2.4-1.7M9.4 6.2c.5-.9 1.2-1.7 2.1-1.7H14M12 2.5l2 2-2 2M12 9.5l2 2-2 2"/></svg>
-            Neu mischen
+            <span data-t>Neu mischen</span>
           </button>
-          <button class="btn" id="resetBtn" type="button">Zurücksetzen</button>
+          <button class="btn" id="resetBtn" type="button" data-t>Zurücksetzen</button>
         </div>
       </section>
 
       <section>
-        <h2 class="h">Hintergrund</h2>
+        <h2 class="h" data-t>Hintergrund</h2>
         <div class="chips" id="bgChips" role="group" aria-label="Hintergrund-Animation"></div>
         <div class="sliders" id="bgSliders" hidden></div>
         <div class="cf" id="bgColors" hidden>
-          <label for="cBa">Einfärben</label>
+          <label for="cBa" data-t>Einfärben</label>
           <div class="cf-ctl">
             <input type="color" id="cBa" aria-label="Hintergrund-Farbe 1">
             <input type="color" id="cBb" aria-label="Hintergrund-Farbe 2">
@@ -294,17 +307,17 @@ MORPH</textarea>
       </section>
 
       <section>
-        <h2 class="h">Farbe</h2>
+        <h2 class="h" data-t>Farbe</h2>
         <div class="swatches" id="swatches" role="group" aria-label="Farbwelten"></div>
         <div class="cf">
-          <label for="cBg">Grundfarbe</label>
+          <label for="cBg" data-t>Grundfarbe</label>
           <div class="cf-ctl">
             <input type="color" id="cBg">
-            <label class="switch"><input type="checkbox" id="transp"><span>Transparent</span></label>
+            <label class="switch"><input type="checkbox" id="transp"><span data-t>Transparent</span></label>
           </div>
         </div>
         <div class="cf">
-          <label for="cC1">Schrift</label>
+          <label for="cC1" data-t>Schrift</label>
           <div class="cf-ctl">
             <input type="color" id="cC1" aria-label="Schriftfarbe Anfang">
             <input type="color" id="cC2" aria-label="Schriftfarbe Ende">
@@ -312,14 +325,14 @@ MORPH</textarea>
         </div>
         <div class="sliders" id="gradSlider"></div>
         <div class="cf">
-          <label for="cOc">Kontur</label>
+          <label for="cOc" data-t>Kontur</label>
           <div class="cf-ctl">
             <input type="color" id="cOc">
-            <label class="switch"><input type="checkbox" id="hollow"><span>Nur Kontur</span></label>
+            <label class="switch"><input type="checkbox" id="hollow"><span data-t>Nur Kontur</span></label>
           </div>
         </div>
         <div class="sliders" id="outSlider"></div>
-        <div class="row-actions"><button class="btn" id="keyBtn" type="button">Key-Grün als Hintergrund</button></div>
+        <div class="row-actions"><button class="btn" id="keyBtn" type="button" aria-pressed="false">Key-Grün als Hintergrund</button></div>
       </section>
     </aside>
   </main>
@@ -327,7 +340,7 @@ MORPH</textarea>
 
 <dialog id="saveDlg" aria-labelledby="saveTitle">
   <div class="dlg-head">
-    <h2 id="saveTitle">Exportieren</h2>
+    <h2 id="saveTitle" data-t>Exportieren</h2>
     <button class="icon-btn" id="dlgClose" type="button" title="Schließen" aria-label="Schließen">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>
     </button>
@@ -337,14 +350,14 @@ MORPH</textarea>
   <p class="hint" id="expInfo"></p>
   <div id="expVideo" hidden>
     <div class="sliders" id="expDur"></div>
-    <label class="switch"><input type="checkbox" id="loopSw" checked><span>Nahtlose Schleife</span></label>
-    <p class="hint" style="margin:0">Bei einer Schleife wird das Tempo auf ganze Wiederholungen pro Video gerundet, damit Ende und Anfang zusammenpassen.</p>
-    <div class="row-actions"><button class="btn primary" id="recBtn" type="button">Aufnehmen</button></div>
+    <label class="switch"><input type="checkbox" id="loopSw" checked><span data-t>Nahtlose Schleife</span></label>
+    <p class="hint" style="margin:0" data-t>Bei einer Schleife wird das Tempo auf ganze Wiederholungen pro Video gerundet, damit Ende und Anfang zusammenpassen.</p>
+    <div class="row-actions"><button class="btn primary" id="recBtn" type="button" data-t>Aufnehmen</button></div>
     <div class="prog" id="prog"><i></i></div>
     <p class="hint" id="expMsg"></p>
   </div>
   <div class="result" id="expResult"></div>
-  <p class="hint">»Datei laden« öffnet das Speichern-Fenster deines Geräts. Auf dem iPhone landen Bilder und Videos dort über »Bild sichern« oder »Video sichern« in Fotos.</p>
+  <p class="hint" data-t>»Datei laden« öffnet das Speichern-Fenster deines Geräts. Auf dem iPhone landen Bilder und Videos dort über »Bild sichern« oder »Video sichern« in Fotos.</p>
 </dialog>
 
 <script>
@@ -398,7 +411,7 @@ const state = {
   text: 'XELO\nMORPH', font: 0, size: 1, track: 0.02, ox: 0, oy: 0,
   fx: 0, vals: defaults(), pal: 0, fmt: 0,
   col: { bg: '#0c0c0e', c1: '#efe9dc', c2: '#b7ab92', oc: '#b7ab92' },
-  angle: 120, ow: 0, hollow: false, transp: false,
+  angle: 120, ow: 0, hollow: false, transp: false, key: null,
   bgfx: 0, bgp: [[], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1]], bga: '#b7ab92', bgb: '#efe9dc', layer: 0,
   playing: !reduced, t: 0,
 };
@@ -406,10 +419,121 @@ let rec = null;
 
 /* ---------- Elemente ---------- */
 const $ = id => document.getElementById(id);
+/* ---------- Sprache (Englisch ist Standard) ---------- */
+const EN = {
+ "Exportieren": "Export",
+ "Vorschau": "Preview",
+ "Animierte Typografie": "Animated typography",
+ "Einstellungen": "Settings",
+ "Schriftart": "Typeface",
+ "Schrift": "Text color",
+ "Position der Schrift": "Text position",
+ "Zentrieren": "Center",
+ "Du kannst die Schrift auch direkt in der Vorschau ziehen. Doppeltippen zentriert sie.": "You can also drag the text directly in the preview. Double-tap to center it.",
+ "Vorlage": "Template",
+ "Regler": "Controls",
+ "Neu mischen": "Shuffle",
+ "Zurücksetzen": "Reset",
+ "Hintergrund": "Background",
+ "Hintergrund-Animation": "Background animation",
+ "Einfärben": "Tint",
+ "Hintergrund-Farbe 1": "Background color 1",
+ "Hintergrund-Farbe 2": "Background color 2",
+ "Farbe": "Color",
+ "Farbwelten": "Color schemes",
+ "Grundfarbe": "Base color",
+ "Transparent": "Transparent",
+ "Schriftfarbe Anfang": "Text color start",
+ "Schriftfarbe Ende": "Text color end",
+ "Kontur": "Outline",
+ "Nur Kontur": "Outline only",
+ "Key-Grün als Hintergrund": "Green-screen background",
+ "Eigene Farbe wiederherstellen": "Restore my background",
+ "Schließen": "Close",
+ "Exportart": "Export type",
+ "Ebenen": "Layers",
+ "Nahtlose Schleife": "Seamless loop",
+ "Bei einer Schleife wird das Tempo auf ganze Wiederholungen pro Video gerundet, damit Ende und Anfang zusammenpassen.": "With a loop, speed is rounded to whole repetitions per video so the end matches the start.",
+ "Aufnehmen": "Record",
+ "Neu aufnehmen": "Record again",
+ "Abbrechen": "Cancel",
+ "»Datei laden« öffnet das Speichern-Fenster deines Geräts. Auf dem iPhone landen Bilder und Videos dort über »Bild sichern« oder »Video sichern« in Fotos.": "“Save file” opens your device’s save dialog. On iPhone, images and videos reach Photos via “Save Image” or “Save Video”.",
+ "Datei laden": "Save file",
+ "Gespeichert": "Saved",
+ "Speichern nicht möglich": "Couldn’t save",
+ "Fertiges Bild": "Finished image",
+ "Sprache": "Language",
+ "Dieser Browser kann WebGL nicht darstellen.": "This browser can’t render WebGL.",
+ "Dieser Browser kann kein Video aufnehmen. Am Mac funktioniert Chrome.": "This browser can’t record video. Chrome on a computer works.",
+ "Die Aufnahme konnte nicht starten.": "Recording couldn’t start.",
+ "Wähle zuerst unter »Hintergrund« eine Animation.": "Choose a background animation first.",
+ ". Wähle zuerst unter »Hintergrund« eine Animation.": ". Choose a background animation first.",
+ ". Transparentes Video gibt es nur als WebM in Chrome. Sonst hilft »Key-Grün als Hintergrund«.": ". Transparent video is only available as WebM in Chrome. Otherwise use “Green-screen background”.",
+ "Bild (PNG)": "Image (PNG)",
+ "Text + Hintergrund": "Text + background",
+ "Nur Text": "Text only",
+ "Nur Hintergrund": "Background only",
+ "Dauer": "Duration",
+ "Leertaste": "Space",
+ "Animation anhalten": "Pause animation",
+ "Animation abspielen": "Play animation",
+ "Welle": "Wave",
+ "Wirbel": "Swirl",
+ "Flüssig": "Liquid",
+ "Zersprengen": "Shatter",
+ "Punkte": "Dots",
+ "elegant": "elegant",
+ "experimentell": "experimental",
+ "wild": "wild",
+ "organisch": "organic",
+ "explosiv": "explosive",
+ "prozedural": "procedural",
+ "Stärke": "Strength",
+ "Dichte": "Density",
+ "Richtung": "Direction",
+ "Verdrehung": "Twist",
+ "Linse": "Lens",
+ "Intensität": "Intensity",
+ "Streifen": "Stripes",
+ "Farbversatz": "Color shift",
+ "Takt": "Beat",
+ "Maßstab": "Scale",
+ "Fluss": "Flow",
+ "Kraft": "Force",
+ "Splitter": "Shards",
+ "Größe": "Size",
+ "Laufweite": "Tracking",
+ "Vertikal": "Vertical",
+ "Verlaufswinkel": "Gradient angle",
+ "Konturstärke": "Outline weight",
+ "Knochen": "Bone",
+ "Eis": "Ice",
+ "Glut": "Ember",
+ "Papier": "Paper",
+ "Orchidee": "Orchid",
+ "Keiner": "None",
+ "Punktfeld": "Dot field",
+ "Netz": "Network",
+ "Lichtbalken": "Light bars",
+ "Kugeln": "Spheres",
+ "Punktgröße": "Dot size",
+ "Wellenstärke": "Wave strength",
+ "Helligkeit": "Brightness",
+ "Deckkraft": "Opacity",
+ "Liniendicke": "Line weight",
+ "Schwebebewegung": "Drift",
+ "Breite": "Width",
+ "Anzahl": "Count",
+ "Schwingung": "Sway"
+};
+let lang = 'en';
+try { if (localStorage.getItem('xm-lang') === 'de') lang = 'de'; } catch (e) { /* ohne Speicher */ }
+const tr = s => (lang === 'de' ? s : (EN[s] !== undefined ? EN[s] : s));
+
 const cv = $('stage');
 const gl = cv.getContext('webgl', { antialias: false, preserveDrawingBuffer: false });
 if (!gl) {
-  cv.replaceWith(Object.assign(document.createElement('div'), { className: 'nogl', textContent: 'Dieser Browser kann WebGL nicht darstellen.' }));
+  cv.replaceWith(Object.assign(document.createElement('div'), { className: 'nogl', textContent: tr('Dieser Browser kann WebGL nicht darstellen.') }));
   return;
 }
 
@@ -621,7 +745,7 @@ void main(){
   // Verlauf (Winkel wie in CSS: 90° = links nach rechts, 180° = oben nach unten)
   vec2 gd = vec2(sin(u_ang), -cos(u_ang));
   float ext = abs(gd.x) * asp + abs(gd.y);
-  vec3 tc = mix(u_c1, u_c2, clamp(dot(p, gd) / ext + .5, 0., 1.));
+  vec3 tc = mix(u_c1, u_c2, clamp(dot(p - u_off * k, gd) / ext + .5, 0., 1.));
 
   // Kontur aus 12 Messpunkten um den Rand
   float sA = 0.;
@@ -786,7 +910,7 @@ void main(){
   }
   vec2 gd = vec2(sin(u_ang), -cos(u_ang));
   float ext = abs(gd.x) * asp + abs(gd.y);
-  v_col = mix(u_c1, u_c2, clamp(dot(p0, gd) / ext + .5, 0., 1.));
+  v_col = mix(u_c1, u_c2, clamp(dot(p0 - u_off * k, gd) / ext + .5, 0., 1.));
   v_a = al; v_rot = rot;
   gl_Position = vec4(p * 2. / k, 0., 1.);
   gl_PointSize = size;
@@ -935,8 +1059,8 @@ function slider({ id, label, min, max, step, value, fmt, onInput }) {
 
 function buildTypeSliders() {
   const box = $('typeSliders'); box.replaceChildren(
-    slider({ id: 's-size', label: 'Größe', min: .3, max: 1.2, step: .01, value: state.size, fmt: fmtPct, onInput: v => { state.size = v; drawText(); } }),
-    slider({ id: 's-track', label: 'Laufweite', min: -.05, max: .4, step: .005, value: state.track, fmt: v => (v * 100).toFixed(1).replace('.', ',') + ' %', onInput: v => { state.track = v; drawText(); } })
+    slider({ id: 's-size', label: tr('Größe'), min: .3, max: 1.2, step: .01, value: state.size, fmt: fmtPct, onInput: v => { state.size = v; drawText(); } }),
+    slider({ id: 's-track', label: tr('Laufweite'), min: -.05, max: .4, step: .005, value: state.track, fmt: v => (v * 100).toFixed(1).replace('.', ',') + ' %', onInput: v => { state.track = v; drawText(); } })
   );
 }
 
@@ -944,7 +1068,7 @@ function buildSliders() {
   const fx = FX[state.fx], box = $('sliders');
   buildDial();
   box.replaceChildren(...fx.params.map((p, i) => [p, i]).slice(1).map(([[label, , kind], i]) => slider({
-    id: 'p' + i, label, min: 0, max: 1, step: .001, value: state.vals[state.fx][i],
+    id: 'p' + i, label: tr(label), min: 0, max: 1, step: .001, value: state.vals[state.fx][i],
     fmt: kind === 'deg' ? fmtDeg : fmtPct,
     onInput: v => { state.vals[state.fx][i] = v; },
   })));
@@ -952,7 +1076,7 @@ function buildSliders() {
 
 /* Drehregler für den ersten Wert jeder Vorlage: 270° Bogen, unten offen */
 function buildDial() {
-  const box = $('dial'), label = FX[state.fx].params[0][0];
+  const box = $('dial'), label = tr(FX[state.fx].params[0][0]);
   const R = 92, C = 110;
   const pt = a => { const r = a * Math.PI / 180; return [C + R * Math.cos(r), C + R * Math.sin(r)].map(n => n.toFixed(2)); };
   const arc = (a0, a1) => { const [x0, y0] = pt(a0), [x1, y1] = pt(a1); return `M${x0} ${y0}A${R} ${R} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1} ${y1}`; };
@@ -991,7 +1115,7 @@ function buildFxGrid() {
   FX.forEach((f, i) => {
     const b = document.createElement('button'); b.type = 'button';
     b.setAttribute('aria-pressed', i === state.fx);
-    b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[i]}</svg><b>${f.name}</b><small>${f.tag}</small>`;
+    b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[i]}</svg><b>${tr(f.name)}</b><small>${tr(f.tag)}</small>`;
     b.addEventListener('click', () => { state.fx = i; buildFxGrid(); buildSliders(); dirty = true; });
     grid.append(b);
   });
@@ -1012,7 +1136,7 @@ function buildSwatches() {
   const box = $('swatches'); box.replaceChildren();
   PALETTES.forEach((p, i) => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'sw';
-    b.title = p.name; b.setAttribute('aria-label', p.name); b.setAttribute('aria-pressed', i === state.pal);
+    b.title = tr(p.name); b.setAttribute('aria-label', tr(p.name)); b.setAttribute('aria-pressed', i === state.pal);
     b.style.background = p.bg;
     b.innerHTML = `<i style="background:linear-gradient(135deg, ${p.c1}, ${p.c2})"></i>`;
     b.addEventListener('click', () => applyPalette(i));
@@ -1025,8 +1149,8 @@ const ICON_PLAY  = '<svg viewBox="0 0 18 18" fill="currentColor" aria-hidden="tr
 function syncPlay() {
   const b = $('playBtn');
   b.innerHTML = state.playing ? ICON_PAUSE : ICON_PLAY;
-  const txt = state.playing ? 'Animation anhalten' : 'Animation abspielen';
-  b.title = txt + ' (Leertaste)'; b.setAttribute('aria-label', txt);
+  const txt = tr(state.playing ? 'Animation anhalten' : 'Animation abspielen');
+  b.title = txt + ' (' + tr('Leertaste') + ')'; b.setAttribute('aria-label', txt);
 }
 
 /* ---------- Aktionen ---------- */
@@ -1058,8 +1182,8 @@ function setPos(x, y) {
   syncPos(); dirty = true;
 }
 function buildPos() {
-  posSl.x = slider({ id: 's-ox', label: 'Horizontal', min: -.5, max: .5, step: .005, value: state.ox, fmt: fmtSigned, onInput: v => setPos(v, state.oy) });
-  posSl.y = slider({ id: 's-oy', label: 'Vertikal', min: -.5, max: .5, step: .005, value: state.oy, fmt: fmtSigned, onInput: v => setPos(state.ox, v) });
+  posSl.x = slider({ id: 's-ox', label: tr('Horizontal'), min: -.5, max: .5, step: .005, value: state.ox, fmt: fmtSigned, onInput: v => setPos(v, state.oy) });
+  posSl.y = slider({ id: 's-oy', label: tr('Vertikal'), min: -.5, max: .5, step: .005, value: state.oy, fmt: fmtSigned, onInput: v => setPos(state.ox, v) });
   $('posSliders').replaceChildren(posSl.x, posSl.y);
   syncPos();
 }
@@ -1116,22 +1240,30 @@ function applyColors() {
 function applyPalette(i) {
   const p = PALETTES[i];
   state.pal = i; state.col = { bg: p.bg, c1: p.c1, c2: p.c2, oc: p.c2 };
-  state.bga = p.c2; state.bgb = p.c1;
+  state.bga = p.c2; state.bgb = p.c1; state.key = null; syncKeyBtn();
   applyColors(); buildSwatches();
 }
 function buildColorSliders() {
-  $('gradSlider').replaceChildren(slider({ id: 's-ang', label: 'Verlaufswinkel', min: 0, max: 360, step: 1, value: state.angle, fmt: v => v + '°', onInput: v => { state.angle = v; } }));
-  $('outSlider').replaceChildren(slider({ id: 's-ow', label: 'Konturstärke', min: 0, max: 1, step: .01, value: state.ow, fmt: fmtPct, onInput: v => { state.ow = v; } }));
+  $('gradSlider').replaceChildren(slider({ id: 's-ang', label: tr('Verlaufswinkel'), min: 0, max: 360, step: 1, value: state.angle, fmt: v => v + '°', onInput: v => { state.angle = v; } }));
+  $('outSlider').replaceChildren(slider({ id: 's-ow', label: tr('Konturstärke'), min: 0, max: 1, step: .01, value: state.ow, fmt: fmtPct, onInput: v => { state.ow = v; } }));
 }
 [['cBg', 'bg'], ['cC1', 'c1'], ['cC2', 'c2'], ['cOc', 'oc']].forEach(([id, k]) =>
-  $(id).addEventListener('input', e => { state.col[k] = e.target.value; state.pal = -1; buildSwatches(); dirty = true; }));
-$('transp').addEventListener('change', e => { state.transp = e.target.checked; applyColors(); });
+  $(id).addEventListener('input', e => { state.col[k] = e.target.value; state.pal = -1; if (k === 'bg') { state.key = null; syncKeyBtn(); } buildSwatches(); dirty = true; }));
+$('transp').addEventListener('change', e => { state.transp = e.target.checked; state.key = null; syncKeyBtn(); applyColors(); });
 $('hollow').addEventListener('change', e => {
   state.hollow = e.target.checked;
   if (state.hollow && state.ow < .05) { state.ow = .25; buildColorSliders(); }
   dirty = true;
 });
-$('keyBtn').addEventListener('click', () => { state.col.bg = '#00ff00'; state.transp = false; state.pal = -1; applyColors(); buildSwatches(); });
+function syncKeyBtn() {
+  $('keyBtn').textContent = tr(state.key ? 'Eigene Farbe wiederherstellen' : 'Key-Grün als Hintergrund');
+  $('keyBtn').setAttribute('aria-pressed', state.key ? 'true' : 'false');
+}
+$('keyBtn').addEventListener('click', () => {
+  if (state.key) { const k = state.key; state.col.bg = k.bg; state.transp = k.transp; state.pal = k.pal; state.key = null; }
+  else { state.key = { bg: state.col.bg, transp: state.transp, pal: state.pal }; state.col.bg = '#00ff00'; state.transp = false; }
+  applyColors(); buildSwatches(); syncKeyBtn();
+});
 
 /* ---------- Hintergrund-Animation ---------- */
 const BG_NAMES = ['Keiner', 'Punktfeld', 'Netz', 'Lichtbalken', 'Kugeln'];
@@ -1147,11 +1279,11 @@ function buildBgSliders() {
   const i0 = state.bgfx;
   if (!i0) { $('bgSliders').replaceChildren(); return; }
   $('bgSliders').replaceChildren(...BG_LABELS[i0].map((label, i) => slider({
-    id: 'bg' + i, label, min: 0, max: 1, step: .001, value: state.bgp[i0][i], fmt: fmtPct, onInput: v => { state.bgp[i0][i] = v; },
+    id: 'bg' + i, label: tr(label), min: 0, max: 1, step: .001, value: state.bgp[i0][i], fmt: fmtPct, onInput: v => { state.bgp[i0][i] = v; },
   })));
 }
 function buildBg() {
-  buildChips($('bgChips'), BG_NAMES.map(label => ({ label })), () => state.bgfx, i => { state.bgfx = i; buildBgSliders(); syncBg(); dirty = true; });
+  buildChips($('bgChips'), BG_NAMES.map(label => ({ label: tr(label) })), () => state.bgfx, i => { state.bgfx = i; buildBgSliders(); syncBg(); dirty = true; });
   buildBgSliders();
   syncBg();
 }
@@ -1173,20 +1305,20 @@ function setResult(kind, url, ext, blob) {
   const el = document.createElement(kind);
   el.src = url;
   if (state.transp) el.className = 'checker';
-  if (kind === 'img') el.alt = 'Fertiges Bild';
+  if (kind === 'img') el.alt = tr('Fertiges Bild');
   else Object.assign(el, { controls: true, loop: true, muted: true, autoplay: true, playsInline: true });
   const a = document.createElement('a');
-  a.className = 'btn'; a.href = url; a.download = 'xelo-morph.' + ext; a.textContent = 'Datei laden';
+  a.className = 'btn'; a.href = url; a.download = 'xelo-morph.' + ext; a.textContent = tr('Datei laden');
   a.addEventListener('click', async e => {
     if (!DL) return;                       // lokal geöffnet: der Link lädt direkt
     e.preventDefault();
     try {
       await DL.save({ filename: 'xelo-morph.' + ext, data: blob || dataUrlToBlob(url) });
-      a.textContent = 'Gespeichert';
+      a.textContent = tr('Gespeichert');
     } catch (err) {
-      a.textContent = err && err.code === 'declined' ? 'Datei laden' : 'Speichern nicht möglich';
+      a.textContent = tr(err && err.code === 'declined' ? 'Datei laden' : 'Speichern nicht möglich');
     }
-    setTimeout(() => { a.textContent = 'Datei laden'; }, 2500);
+    setTimeout(() => { a.textContent = tr('Datei laden'); }, 2500);
   });
   res.append(el, a);
 }
@@ -1206,19 +1338,19 @@ function stopRec(cancel) {
 function startRec() {
   const msg = $('expMsg');
   if (rec) { stopRec(true); return; }
-  if (state.layer === 2 && !state.bgfx) { msg.textContent = 'Wähle zuerst unter »Hintergrund« eine Animation.'; return; }
+  if (state.layer === 2 && !state.bgfx) { msg.textContent = tr('Wähle zuerst unter »Hintergrund« eine Animation.'); return; }
   const mime = pickMime();
-  if (!mime) { msg.textContent = 'Dieser Browser kann kein Video aufnehmen. Am Mac funktioniert Chrome.'; return; }
+  if (!mime) { msg.textContent = tr('Dieser Browser kann kein Video aufnehmen. Am Mac funktioniert Chrome.'); return; }
   let r;
   try { r = new MediaRecorder(cv.captureStream(30), { mimeType: mime, videoBitsPerSecond: 14e6 }); }
-  catch (e) { msg.textContent = 'Die Aufnahme konnte nicht starten.'; return; }
+  catch (e) { msg.textContent = tr('Die Aufnahme konnte nicht starten.'); return; }
   const chunks = [], wasPlaying = state.playing;
   r.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   r.onstop = () => {
     const cancelled = rec && rec.cancel;
     rec = null; state.playing = wasPlaying; syncPlay();
     $('prog').firstElementChild.style.setProperty('--w', '0%');
-    $('recBtn').textContent = 'Neu aufnehmen';
+    $('recBtn').textContent = tr('Neu aufnehmen');
     if (cancelled) { msg.textContent = ''; return; }
     const type = mime.split(';')[0];
     const vb = new Blob(chunks, { type });
@@ -1229,31 +1361,32 @@ function startRec() {
   state.playing = true; syncPlay();
   rec = { r, secs, start: performance.now(), stopping: false, cancel: false, loop: $('loopSw').checked };
   r.start();
-  $('recBtn').textContent = 'Abbrechen';
+  $('recBtn').textContent = tr('Abbrechen');
 }
 function buildLayerChips() {
-  buildChips($('expLayer'), [{ label: 'Text + Hintergrund' }, { label: 'Nur Text' }, { label: 'Nur Hintergrund' }], () => state.layer, i => {
+  buildChips($('expLayer'), [{ label: tr('Text + Hintergrund') }, { label: tr('Nur Text') }, { label: tr('Nur Hintergrund') }], () => state.layer, i => {
     state.layer = i; dirty = true;
     if (mode === 0) showPng(); else res.replaceChildren();
     refreshExport();
   });
 }
 function refreshExport() {
-  let t = 'Grundfarbe: ' + (state.transp ? 'transparent' : state.col.bg.toUpperCase());
-  if (state.transp && mode === 1) t += '. Transparentes Video gibt es nur als WebM in Chrome. Sonst hilft »Key-Grün als Hintergrund«.';
-  if (state.layer === 2 && !state.bgfx) t += '. Wähle zuerst unter »Hintergrund« eine Animation.';
+  let t = tr('Grundfarbe') + ': ' + (state.transp ? 'transparent' : state.col.bg.toUpperCase());
+  if (state.transp && mode === 1) t += tr('. Transparentes Video gibt es nur als WebM in Chrome. Sonst hilft »Key-Grün als Hintergrund«.');
+  if (state.layer === 2 && !state.bgfx) t += tr('. Wähle zuerst unter »Hintergrund« eine Animation.');
   $('expInfo').textContent = t;
 }
-buildChips($('expMode'), [{ label: 'Bild (PNG)' }, { label: 'Video' }], () => mode, i => {
+buildChips($('expMode'), [{ label: tr('Bild (PNG)') }, { label: 'Video' }], () => mode, i => {
   mode = i; $('expVideo').hidden = i === 0;
   if (i === 0) showPng(); else res.replaceChildren();
   refreshExport();
 });
-$('expDur').replaceChildren(slider({ id: 's-dur', label: 'Dauer', min: 2, max: 60, step: 1, value: secs, fmt: v => v + ' s', onInput: v => { secs = v; } }));
+const buildDur = () => $('expDur').replaceChildren(slider({ id: 's-dur', label: tr('Dauer'), min: 2, max: 60, step: 1, value: secs, fmt: v => v + ' s', onInput: v => { secs = v; } }));
+buildDur();
 $('recBtn').addEventListener('click', startRec);
 $('saveBtn').addEventListener('click', () => {
   mode = 0; $('expVideo').hidden = true;
-  buildChips($('expMode'), [{ label: 'Bild (PNG)' }, { label: 'Video' }], () => mode, i => {
+  buildChips($('expMode'), [{ label: tr('Bild (PNG)') }, { label: 'Video' }], () => mode, i => {
     mode = i; $('expVideo').hidden = i === 0;
     if (i === 0) showPng(); else res.replaceChildren();
     refreshExport();
@@ -1272,7 +1405,27 @@ buildChips($('fontChips'), FONTS, () => state.font, i => {
   state.font = i; drawText();
   document.fonts.load(`${FONTS[i].w} 48px ${FONTS[i].fam}`, state.text).then(drawText).catch(() => {});
 }, (b, f) => { b.style.fontFamily = f.fam; b.style.fontWeight = f.w; });
-buildTypeSliders(); buildPos(); buildFxGrid(); buildSliders(); buildSwatches(); buildColorSliders(); buildBg(); applyColors(); syncPlay();
+const ATTR_EL = [...document.querySelectorAll('[aria-label],[title],[alt]')];
+function applyStatic() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-t]').forEach(el => { if (el.dataset.de === undefined) el.dataset.de = el.textContent.trim(); el.textContent = tr(el.dataset.de); });
+  ATTR_EL.forEach(el => ['aria-label', 'title', 'alt'].forEach(a => {
+    if (!el.hasAttribute(a)) return;
+    const k = 'de_' + a.replace('-', '_'); if (el.dataset[k] === undefined) el.dataset[k] = el.getAttribute(a);
+    el.setAttribute(a, tr(el.dataset[k]));
+  }));
+  document.querySelectorAll('[data-lang]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === lang ? 'true' : 'false'));
+}
+function setLang(l) {
+  lang = l;
+  try { localStorage.setItem('xm-lang', l); } catch (e) { /* ohne Speicher */ }
+  if (dlg.open) dlg.close();
+  applyStatic();
+  buildTypeSliders(); buildPos(); buildFxGrid(); buildSliders(); buildSwatches(); buildColorSliders(); buildBg(); buildDur(); syncPlay(); syncKeyBtn();
+}
+document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => setLang(b.dataset.lang)));
+applyStatic();
+buildTypeSliders(); buildPos(); buildFxGrid(); buildSliders(); buildSwatches(); buildColorSliders(); buildBg(); applyColors(); syncPlay(); syncKeyBtn();
 setFormat(0);
 document.fonts.load(`${FONTS[0].w} 48px ${FONTS[0].fam}`, state.text)
   .then(() => document.fonts.ready).then(drawText).catch(() => {});
