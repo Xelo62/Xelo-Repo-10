@@ -219,6 +219,10 @@ input[type=color]::-moz-color-swatch { border: 0; border-radius: 6px; }
 .meter { height: 8px; border-radius: 4px; background: var(--bg); box-shadow: var(--inset-sm); overflow: hidden; }
 .meter i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 4px; }
 #lyDlg #lyText { width: 100%; height: min(46dvh, 360px); resize: none; }
+.tap-count { margin: 0; text-align: center; color: var(--fg-dim); font-size: 14px; min-height: 1.4em; }
+.tap-line { margin: 8px 0 22px; text-align: center; font: 700 34px/1.15 var(--display); min-height: 2.4em; overflow-wrap: anywhere; }
+.tap-btn { width: 100%; height: 130px; border: 0; border-radius: 26px; touch-action: manipulation; background: linear-gradient(145deg, #ff8236, #ef5a10); color: var(--accent-ink); font: 700 32px/1 var(--display); letter-spacing: .06em; text-transform: uppercase; box-shadow: var(--raise); }
+.tap-btn:active { filter: brightness(.9); transform: scale(.99); }
 
 /* Startseite */
 .logo-btn { background: none; padding: 0; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; cursor: pointer; }
@@ -339,7 +343,22 @@ MORPH</textarea>
           <p class="sub" data-t>Einlauf</p>
           <div class="chips" id="lyStyle" role="group" aria-label="Einlauf"></div>
           <div class="sliders" id="lySliders"></div>
-          <label class="switch"><input type="checkbox" id="lySpread" checked><span data-t>Über Songlänge verteilen</span></label>
+          <div id="lyTiming" class="stack" hidden>
+            <p class="sub" data-t>Timing</p>
+            <div class="chips" id="lyMode" role="group" aria-label="Timing"></div>
+            <div id="lyAuto" class="stack">
+              <div class="sliders" id="lyAutoSliders"></div>
+              <div class="row-actions">
+                <button class="btn" id="lySetS" type="button" data-t>Gesang beginnt hier</button>
+                <button class="btn" id="lySetE" type="button" data-t>Gesang endet hier</button>
+              </div>
+            </div>
+            <div class="row-actions">
+              <button class="btn primary" id="lyTapOpen" type="button" data-t>Im Takt tippen</button>
+              <button class="btn" id="lyTapReset" type="button" data-t>Zurücksetzen</button>
+            </div>
+            <div class="sliders" id="lyOffset"></div>
+          </div>
           <div class="cf"><label for="lyKw" data-t>Keyword-Farbe</label><div class="cf-ctl"><input type="color" id="lyKw"></div></div>
         </div>
       </section>
@@ -431,6 +450,23 @@ MORPH</textarea>
     </aside>
   </main>
 </div>
+
+<dialog id="tapDlg" aria-labelledby="tapTitle">
+  <div class="dlg-head">
+    <h2 id="tapTitle" data-t>Lyrics tippen</h2>
+    <button class="icon-btn" id="tapClose" type="button" title="Schließen" aria-label="Schließen">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>
+    </button>
+  </div>
+  <p class="hint" style="margin:0 0 18px" data-t>Der Song startet von vorn. Tippe genau dann, wenn die angezeigte Zeile gesungen wird.</p>
+  <p class="tap-count" id="tapCount"></p>
+  <p class="tap-line" id="tapLine"></p>
+  <button class="tap-btn" id="tapBtn" type="button" autofocus data-t>Start</button>
+  <div class="row-actions" style="margin-top:16px">
+    <button class="btn" id="tapUndo" type="button" data-t>Zurück</button>
+    <button class="btn primary" id="tapDone" type="button" data-t>Fertig</button>
+  </div>
+</dialog>
 
 <dialog id="lyDlg" aria-labelledby="lyDlgTitle">
   <div class="dlg-head">
@@ -524,8 +560,8 @@ const state = {
   bgfx: 0, bgp: [[], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1]], bga: '#b7ab92', bgb: '#efe9dc', layer: 0,
   song: null, songName: '', pulseNow: 1,
   music: { src: 0, tgtFx: true, tgtBg: false, tgtPulse: true, sens: .6, smooth: .5, react: 0, peak: .12 },
-  lyr: { on: false, text: 'Tonight we *rise*\nThe lights go down\nFeel the *beat*, feel the fire\nDance until the morning light', items: [], idx: 0, style: 5, per: 3.5, spread: true, kc: '#ff6a1a' },
-  cap: { on: false, tr: 0, style: 0 },
+  lyr: { on: false, text: 'Tonight we *rise*\nThe lights go down\nFeel the *beat*, feel the fire\nDance until the morning light', items: [], idx: 0, style: 5, per: 3.5, mode: 0, times: null, timesN: 0, S: 0, E: 0, lat: .25, tl: [], kc: '#ff6a1a' },
+  cap: { on: false, tr: 0, style: 0, hide: false },
   playing: !reduced, t: 0,
 };
 let rec = null;
@@ -539,7 +575,11 @@ const EN = {
  "Empfindlichkeit": "Sensitivity", "Glättung": "Smoothing", "Zeit": "Time", "Abspielen": "Play",
  "Der Song konnte nicht gelesen werden. Versuche MP3, M4A oder WAV.": "Couldn’t read this audio file. Try MP3, M4A or WAV.",
  "Tippe auf Abspielen, um den Song zu laden.": "Tap play to load the song.",
- "Lyrics bearbeiten": "Edit lyrics", "Fertig": "Done", "Leeren": "Clear", "Aufnahme = Songlänge": "Recording = song length",
+ "Lyrics bearbeiten": "Edit lyrics", "Fertig": "Done", "Leeren": "Clear",
+ "Timing": "Timing", "Automatisch": "Automatic", "Getippt": "Tapped", "Gesang beginnt hier": "Vocals start here", "Gesang endet hier": "Vocals end here",
+ "Gesang beginnt bei": "Vocals start at", "Gesang endet bei": "Vocals end at", "Im Takt tippen": "Tap along", "Vorlauf": "Lead",
+ "Lyrics tippen": "Tap lyrics", "Der Song startet von vorn. Tippe genau dann, wenn die angezeigte Zeile gesungen wird.": "The song restarts. Tap exactly when the line shown starts to be sung.",
+ "Jetzt!": "Now!", "Zurück": "Undo", "Zeile": "Line", "Alle Zeilen getippt.": "All lines tapped.", "Aufnahme = Songlänge": "Recording = song length",
  "Lyrics-Modus": "Lyrics mode", "Einlauf": "Entrance", "Blende": "Fade", "Zufall": "Random",
  "Sekunden pro Zeile": "Seconds per line", "Über Songlänge verteilen": "Spread over song length", "Keyword-Farbe": "Keyword color", "Bilder": "captions",
  "Eine Zeile ergibt ein Bild. Angaben in eckigen Klammern wie [Verse] werden entfernt. Mit *Sternchen* markierst du Keywords, sie bekommen die Keyword-Farbe. Das gilt auch im normalen Textfeld.": "One line becomes one caption. Tags in square brackets like [Verse] are removed. Mark keywords with *asterisks* to give them the keyword color. This works in the normal text field too.",
@@ -1180,12 +1220,12 @@ function render() {
   gl.uniform3fv(U.u_ba, hex(state.bga));
   gl.uniform3fv(U.u_bb, hex(state.bgb));
   gl.uniform1f(U.u_showbg, state.layer !== 1 ? 1 : 0);
-  gl.uniform1f(U.u_showtxt, state.layer !== 2 ? 1 : 0);
+  gl.uniform1f(U.u_showtxt, state.layer !== 2 && !(cp.on && cp.hide) ? 1 : 0);
   gl.uniform1f(U.u_solid, !pfx ? 1 : pk === 0 ? 1 - smooth(0, .05, e) : smooth(.93, 1, e));
   gl.bindBuffer(gl.ARRAY_BUFFER, buf);
   gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
-  if (pfx && state.layer !== 2) drawParticles(e, pv, C, pk);
+  if (pfx && state.layer !== 2 && !(cp.on && cp.hide)) drawParticles(e, pv, C, pk);
 }
 let last = performance.now();
 function frame(now) {
@@ -1660,7 +1700,7 @@ audio.addEventListener('loadedmetadata', () => {
   state.song = { dur: audio.duration, name: state.songName };
   $('songInfo').textContent = state.songName + ' · ' + fmtTime(audio.duration);
   $('musicBody').hidden = false; $('songBtn').textContent = tr('Anderen Song laden');
-  buildSeek(); syncSongBtn(); updateLyrics();
+  buildSeek(); syncSongBtn(); updateLyrics(); buildLyrics();
 });
 audio.addEventListener('error', () => { $('songInfo').hidden = false; $('songInfo').textContent = tr('Der Song konnte nicht gelesen werden. Versuche MP3, M4A oder WAV.'); });
 audio.addEventListener('play', syncSongBtn); audio.addEventListener('pause', syncSongBtn);
@@ -1696,6 +1736,9 @@ function updateLyrics() {
   const L = state.lyr, items = [];
   L.text.split(/\n+/).forEach(raw => { const line = raw.replace(/\[[^\]]*\]/g, '').replace(/\s{2,}/g, ' ').trim(); if (line) splitLine(line).forEach(p => items.push(wrapLines(p))); });
   L.items = items; L.idx = 0;
+  if (L.times && L.timesN !== items.length) { L.times = null; L.mode = 0; }
+  if (state.song && !L.times) loadTimes();
+  rebuildTimeline();
   $('lyInfo').textContent = lyInfoText();
   drawText();
 }
@@ -1704,27 +1747,122 @@ function lyInfoText() {
   return it.length ? it.length + ' ' + tr('Bilder') + ' · ' + it[0].replace(/\n/g, ' ').replace(/\*/g, '') : '';
 }
 const hashI = n => { const x = Math.sin(n * 91.3 + 7.1) * 43758.5; return x - Math.floor(x); };
+/* Zeitleiste: Start und Ende jeder Zeile im Song */
+function rebuildTimeline() {
+  const L = state.lyr, n = L.items.length, song = state.song;
+  L.tl = [];
+  if (!n || !song) return;
+  const lat = L.lat, dur = song.dur;
+  if (L.mode === 1 && L.times && L.times.length) {
+    const st = L.times.slice(0, n);
+    if (st.length < n) {                       // nicht alle Zeilen getippt: Rest gleichmäßig bis zum Songende
+      const last = st[st.length - 1], rem = n - st.length, step = Math.max(1.5, (dur - last) / (rem + 1));
+      for (let k = 1; k <= rem; k++) st.push(last + step * k);
+    }
+    for (let k = 1; k < n; k++) if (st[k] < st[k - 1]) st[k] = st[k - 1] + .05;
+    L.tl = st.map((t, k) => {
+      const s0 = Math.max(0, t - lat), next = k + 1 < n ? st[k + 1] - lat : Infinity;
+      return { s: s0, e: Math.min(next, s0 + 7, dur) };      // eine Zeile bleibt höchstens 7 s stehen
+    });
+  } else {                                      // Automatik: Zeit nach Zeilenlänge zwischen Gesangsbeginn und -ende
+    const S = Math.min(L.S, dur - 1), E = L.E > S + 1 ? L.E : dur;
+    const w = L.items.map(it => Math.max(6, vis(it).replace(/\s/g, '').length));
+    const tot = w.reduce((x, y) => x + y, 0);
+    let acc = S;
+    L.tl = w.map(x => { const d = (E - S) * x / tot, s0 = Math.max(0, acc - lat); acc += d; return { s: s0, e: Math.max(s0 + .3, acc - lat) }; });
+  }
+}
+const tKey = () => 'xm-times:' + state.songName + ':' + state.lyr.items.length;
+function saveTimes() { try { localStorage.setItem(tKey(), JSON.stringify(state.lyr.times)); } catch (e) { /* optional */ } }
+function loadTimes() {
+  try {
+    const v = JSON.parse(localStorage.getItem(tKey()) || 'null');
+    if (Array.isArray(v) && v.length) { state.lyr.times = v; state.lyr.timesN = state.lyr.items.length; state.lyr.mode = 1; }
+  } catch (e) { /* optional */ }
+}
+function syncTiming() {
+  const L = state.lyr, has = !!state.song;
+  $('lyTiming').hidden = !has; $('lySliders').hidden = has; $('lyAuto').hidden = L.mode === 1;
+}
 function capFrame() {
   const L = state.lyr, cp = state.cap, n = L.items.length;
   cp.on = L.on && n > 0;
   if (!cp.on) return;
   const song = state.song, T = song ? audio.currentTime : state.t;
-  const spread = song && L.spread;
-  const dur = spread ? Math.max(.8, song.dur / n) : L.per;
-  const raw = Math.floor(T / dur);
-  const i = spread ? Math.min(n - 1, raw) : ((raw % n) + n) % n;
-  const loc = Math.max(0, T - raw * dur);
+  let i, s0, e0, hide = false;
+  if (!song || L.tl.length !== n) {
+    const raw = Math.floor(T / L.per);
+    i = ((raw % n) + n) % n; s0 = raw * L.per; e0 = s0 + L.per;
+  } else {
+    const tl = L.tl; i = 0;
+    for (let k = 0; k < n; k++) { if (tl[k].s <= T) i = k; else break; }
+    s0 = tl[i].s; e0 = tl[i].e; hide = T < tl[0].s || T >= e0;
+  }
   if (i !== L.idx) { L.idx = i; drawText(); }
-  const inT = Math.min(.6, dur * .25), outT = Math.min(.5, dur * .2);
-  cp.tr = loc < inT ? 1 - smooth(0, 1, loc / inT) : loc > dur - outT ? smooth(0, 1, (loc - (dur - outT)) / outT) : 0;
+  const dur = Math.max(.3, e0 - s0), loc = Math.max(0, T - s0);
+  const inT = Math.min(.5, dur * .25), outT = Math.min(.45, dur * .22);
+  cp.tr = hide ? 1 : loc < inT ? 1 - smooth(0, 1, loc / inT) : loc > dur - outT ? smooth(0, 1, (loc - (dur - outT)) / outT) : 0;
+  cp.hide = hide;
   cp.style = L.style === 5 ? Math.floor(hashI(i) * 5) : L.style;
 }
+
+/* Tippen im Takt: der Song läuft, jeder Tipp setzt den Beginn der nächsten Zeile */
+const tapDlg = $('tapDlg');
+let tap = null;
+const lineText = it => (it || '').replace(/\n/g, ' ').replace(/\*/g, '');
+function tapRender() {
+  if (!tap) return;
+  const items = state.lyr.items, n = items.length, k = tap.times.length;
+  $('tapCount').textContent = tap.running ? tr('Zeile') + ' ' + Math.min(k + 1, n) + ' / ' + n : '';
+  $('tapLine').textContent = k < n ? lineText(items[k]) : tr('Alle Zeilen getippt.');
+  $('tapBtn').textContent = tap.running ? tr('Jetzt!') : tr('Start');
+}
+function openTap() {
+  if (!state.song || !state.lyr.items.length || !ensureAudio()) return;
+  tap = { times: [], running: false };
+  tapRender();
+  if (tapDlg.showModal) tapDlg.showModal(); else tapDlg.setAttribute('open', '');
+}
+function tapPress() {
+  if (!tap) return;
+  const n = state.lyr.items.length;
+  if (!tap.running) { audio.currentTime = 0; audio.play().catch(() => {}); tap.running = true; tap.times = []; tapRender(); return; }
+  if (tap.times.length < n) tap.times.push(audio.currentTime);
+  tapRender();
+  if (tap.times.length >= n) setTimeout(tapFinish, 450);
+}
+function tapFinish() {
+  if (!tap) return;
+  const L = state.lyr, times = tap.times.slice();
+  audio.pause(); tap = null;
+  if (times.length) { L.times = times; L.timesN = L.items.length; L.mode = 1; saveTimes(); rebuildTimeline(); }
+  if (tapDlg.close) tapDlg.close(); else tapDlg.removeAttribute('open');
+  buildLyrics(); dirty = true;
+}
+$('tapBtn').addEventListener('pointerdown', e => { e.preventDefault(); tapPress(); });
+$('tapBtn').addEventListener('click', e => { if (e.detail === 0) tapPress(); });     // Leertaste und Enter
+$('tapUndo').addEventListener('click', () => { if (tap && tap.times.length) { tap.times.pop(); tapRender(); } });
+$('tapDone').addEventListener('click', tapFinish);
+$('tapClose').addEventListener('click', () => { audio.pause(); tap = null; if (tapDlg.close) tapDlg.close(); else tapDlg.removeAttribute('open'); });
+tapDlg.addEventListener('close', () => { if (tap) { audio.pause(); tap = null; } });
+audio.addEventListener('ended', () => { if (tap && tap.running) tapFinish(); });
+
 const LY_STYLES = ['Glitch', 'Welle', 'Blende', 'Zersprengen', 'Punkte', 'Zufall'];
 function buildLyrics() {
   const L = state.lyr;
   buildChips($('lyStyle'), LY_STYLES.map(l => ({ label: tr(l) })), () => L.style, i => { L.style = i; dirty = true; });
   $('lySliders').replaceChildren(slider({ id: 's-per', label: tr('Sekunden pro Zeile'), min: 1, max: 12, step: .5, value: L.per, fmt: v => v.toFixed(1) + ' s', onInput: v => { L.per = v; } }));
   $('lyKw').value = L.kc;
+  const dur = state.song ? state.song.dur : 60, sec = v => v.toFixed(1) + ' s';
+  buildChips($('lyMode'), [{ label: tr('Automatisch') }, { label: tr('Getippt') }], () => L.mode, i => {
+    if (i === 1 && !(L.times && L.times.length)) { openTap(); return; }
+    L.mode = i; rebuildTimeline(); syncTiming(); dirty = true;
+  });
+  $('lyAutoSliders').replaceChildren(
+    slider({ id: 's-ls', label: tr('Gesang beginnt bei'), min: 0, max: dur, step: .5, value: Math.min(L.S, dur), fmt: sec, onInput: v => { L.S = v; rebuildTimeline(); } }),
+    slider({ id: 's-le', label: tr('Gesang endet bei'), min: 0, max: dur, step: .5, value: L.E || dur, fmt: sec, onInput: v => { L.E = v; rebuildTimeline(); } }));
+  $('lyOffset').replaceChildren(slider({ id: 's-off', label: tr('Vorlauf'), min: -2, max: 2, step: .05, value: L.lat, fmt: v => (v > 0 ? '+' : '') + v.toFixed(2) + ' s', onInput: v => { L.lat = v; rebuildTimeline(); } }));
+  syncTiming();
 }
 $('lyOn').addEventListener('change', e => { state.lyr.on = e.target.checked; $('lyBody').hidden = !state.lyr.on; updateLyrics(); });
 let lyTimer = null;
@@ -1735,7 +1873,14 @@ const closeLy = () => { if (lyDlg.close) lyDlg.close(); else lyDlg.removeAttribu
 $('lyDone').addEventListener('click', closeLy); $('lyClose').addEventListener('click', closeLy);
 $('lyClear').addEventListener('click', () => { $('lyText').value = ''; state.lyr.text = ''; updateLyrics(); $('lyText').focus(); });
 lyDlg.addEventListener('close', () => { clearTimeout(lyTimer); updateLyrics(); });
-$('lySpread').addEventListener('change', e => { state.lyr.spread = e.target.checked; });
+$('lySetS').addEventListener('click', () => { if (!state.song) return; const L = state.lyr; L.S = Math.min(audio.currentTime, state.song.dur - 1); if (L.E && L.E <= L.S + 1) L.E = 0; rebuildTimeline(); buildLyrics(); });
+$('lySetE').addEventListener('click', () => { if (!state.song) return; const L = state.lyr; L.E = Math.max(audio.currentTime, L.S + 2); rebuildTimeline(); buildLyrics(); });
+$('lyTapOpen').addEventListener('click', openTap);
+$('lyTapReset').addEventListener('click', () => {
+  const L = state.lyr;
+  try { localStorage.removeItem(tKey()); } catch (e) { /* optional */ }
+  L.times = null; L.mode = 0; rebuildTimeline(); buildLyrics(); dirty = true;
+});
 $('lyKw').addEventListener('input', e => { state.lyr.kc = e.target.value; dirty = true; });
 
 /* ---------- Startseite: zeigt die App selbst in Bewegung ---------- */
@@ -1818,6 +1963,7 @@ buildTypeSliders(); buildPos(); buildFxGrid(); buildSliders(); buildSwatches(); 
 setFormat(0);
 document.fonts.load(`${FONTS[0].w} 48px ${FONTS[0].fam}`, state.text)
   .then(() => document.fonts.ready).then(drawText).catch(() => {});
+if (location.hash === '#xm-test') window.__xm = { state, audio, rebuildTimeline };
 setupCover();
 $('enterBtn').focus();
 requestAnimationFrame(frame);
