@@ -93,7 +93,14 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; }
   display: block; aspect-ratio: var(--ar); max-width: 100%; border-radius: 10px; background: var(--card);
   width: min(100%, calc((100dvh - 262px) * var(--ar)));
 }
-.bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.seek-inline { flex: 1 1 200px; min-width: 160px; }
+.seek-inline .sl { flex-direction: row; align-items: center; gap: 14px; }
+.seek-inline .sl-head { order: 2; flex: none; }
+.seek-inline .sl-head label { display: none; }
+.seek-inline .sl output { font-size: 14px; white-space: nowrap; }
+.seek-inline input[type=range] { flex: 1; min-width: 0; }
+.seek-inline .sl > input { order: 1; }
 .nogl { padding: 32px; color: var(--fg-dim); text-align: center; }
 
 /* Reglerkarte */
@@ -325,6 +332,7 @@ dialog::backdrop { background: rgba(8, 9, 12, .72); }
       <div class="stage"><canvas id="stage" role="img" aria-label="Animierte Typografie"></canvas></div>
       <div class="bar">
         <div class="chips" id="formatChips" role="group" aria-label="Format"></div>
+        <div class="seek-inline" id="stageSeek" hidden></div>
         <button class="icon-btn" id="playBtn" type="button" title="Animation anhalten (Leertaste)" aria-label="Animation anhalten"></button>
       </div>
      </div>
@@ -423,6 +431,11 @@ MORPH</textarea>
       <section>
         <h2 class="h" data-t>Hintergrund</h2>
         <div class="chips" id="bgChips" role="group" aria-label="Hintergrund-Animation"></div>
+        <div class="stack" id="bgEdit" hidden>
+          <p class="hint" style="margin:0" data-t>Tippe mehrere an, dann liegen sie übereinander. Die Regler gelten für den markierten.</p>
+          <div class="chips" id="bgEditPick" hidden></div>
+          <p class="sub" id="bgEditName"></p>
+        </div>
         <div class="sliders" id="bgSliders" hidden></div>
         <div class="cf" id="bgColors" hidden>
           <label for="cBa" data-t>Einfärben</label>
@@ -435,7 +448,12 @@ MORPH</textarea>
 
       <section>
         <h2 class="h" data-t>Farbe</h2>
+        <p class="sub" data-t>Farbwelt</p>
         <div class="swatches" id="swatches" role="group" aria-label="Farbwelten"></div>
+        <p class="sub" data-t>Nur Hintergrund</p>
+        <div class="swatches" id="swBg" role="group" aria-label="Nur Hintergrund"></div>
+        <p class="sub" data-t>Nur Schrift</p>
+        <div class="swatches" id="swTxt" role="group" aria-label="Nur Schrift"></div>
         <div class="cf">
           <label for="cBg" data-t>Grundfarbe</label>
           <div class="cf-ctl">
@@ -578,7 +596,7 @@ const state = {
   fx: 0, vals: defaults(), pal: 0, fmt: 0,
   col: { bg: '#0c0c0e', c1: '#efe9dc', c2: '#b7ab92', oc: '#b7ab92' },
   angle: 120, ow: 0, hollow: false, transp: false, key: null,
-  bgfx: 0, bgp: [[], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1]], bga: '#b7ab92', bgb: '#efe9dc', layer: 0,
+  palBg: 3, palTx: 3, bgsel: [0, 0, 0, 0, 0], bgedit: 0, bgp: [[], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1]], bga: '#b7ab92', bgb: '#efe9dc', layer: 0,
   song: null, songName: '', pulseNow: 1,
   music: { src: 0, tgtFx: true, tgtBg: false, tgtPulse: true, sens: .6, smooth: .5, react: 0, peak: .12 },
   lyr: { on: false, text: 'Tonight we *rise*\nThe lights go down\nFeel the *beat*, feel the fire\nDance until the morning light', items: [], idx: 0, style: 5, per: 3.5, mode: 0, times: null, timesN: 0, S: 0, E: 0, lat: .25, tl: [], kc: '#ff6a1a' },
@@ -586,6 +604,7 @@ const state = {
   playing: !reduced, t: 0,
 };
 let rec = null;
+const bgAny = () => state.bgsel.some(Boolean);
 
 /* ---------- Elemente ---------- */
 const $ = id => document.getElementById(id);
@@ -718,7 +737,12 @@ const EN = {
  "Schwebebewegung": "Drift",
  "Breite": "Width",
  "Anzahl": "Count",
- "Schwingung": "Sway"
+ "Schwingung": "Sway",
+ "Vorschau anhalten": "Pause preview",
+ "Vorschau mit Song abspielen": "Play preview with song",
+ "Farbwelt": "Color scheme",
+ "Nur Schrift": "Text only",
+ "Tippe mehrere an, dann liegen sie übereinander. Die Regler gelten für den markierten.": "Tap several to layer them. The sliders apply to the highlighted one."
 };
 let lang = 'en';
 try { if (localStorage.getItem('xm-lang') === 'de') lang = 'de'; } catch (e) { /* ohne Speicher */ }
@@ -740,8 +764,9 @@ uniform sampler2D u_tex; uniform vec2 u_res; uniform float u_time; uniform int u
 uniform vec4 u_p; uniform vec3 u_bg; uniform vec3 u_c1; uniform vec3 u_c2; uniform vec3 u_sc;
 uniform float u_ang; uniform float u_ow; uniform float u_hollow; uniform float u_transp; uniform float u_loop; uniform float u_solid;
 uniform float u_pulse; uniform vec3 u_kc; uniform vec2 u_cap;
-uniform vec2 u_off; uniform float u_bgfx; uniform float u_bo; uniform vec3 u_bp; uniform vec2 u_bq; uniform vec3 u_ba; uniform vec3 u_bb; uniform float u_showbg; uniform float u_showtxt;
+uniform vec2 u_off; uniform vec4 u_bgm; uniform float u_bos[4]; uniform vec3 u_bps[4]; uniform vec2 u_bqs[4]; uniform vec3 u_ba; uniform vec3 u_bb; uniform float u_showbg; uniform float u_showtxt;
 varying vec2 v_uv;
+vec3 g_bp; vec2 g_bq;
 
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p){
@@ -764,17 +789,17 @@ float sp(float s){
 
 vec2 hash2(vec2 p){ return vec2(hash(p), hash(p + 17.31)); }
 float sdSeg(vec2 p, vec2 a, vec2 b){ vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0., 1.); return length(pa - ba * h); }
-float bgI(){ return mix(.45, 1.5, u_bp.z); }
+float bgI(){ return mix(.45, 1.5, g_bp.z); }
 
 /* 1 Punktfeld: Raster aus Punkten, das sich wie ein Tuch wellt */
 vec2 dfield(vec2 w, float ph){
-  float fm = mix(.6, 1.5, u_bq.y);
-  float am = mix(.025, .075, u_bq.y);
+  float fm = mix(.6, 1.5, g_bq.y);
+  float am = mix(.025, .075, g_bq.y);
   return vec2(sin(w.y * 2.6 * fm + ph + sin(w.x * 1.9 * fm + ph * 2.) * 1.4), sin(w.x * 2.2 * fm - ph + sin(w.y * 1.7 * fm - ph) * 1.2)) * am;
 }
 vec4 bgDots(vec2 p, float t){
-  float ph = t * sp(mix(.2, 2., u_bp.x));
-  float s = mix(.05, .022, u_bp.y);
+  float ph = t * sp(mix(.2, 2., g_bp.x));
+  float s = mix(.05, .022, g_bp.y);
   vec2 q0 = p;
   q0 = p - dfield(q0, ph); q0 = p - dfield(q0, ph); q0 = p - dfield(q0, ph);
   vec2 ci = floor(q0 / s);
@@ -783,7 +808,7 @@ vec4 bgDots(vec2 p, float t){
     for (int i = -1; i <= 1; i++) {
       vec2 w = (ci + vec2(float(i), float(j))) * s;
       float f = .5 + .5 * sin(w.x * 3.1 + w.y * 2.3 + ph * 2. + sin(w.y * 5. - ph) * 1.3);
-      float rad = s * mix(.14, .3, f) * mix(.5, 1.8, u_bq.x);
+      float rad = s * mix(.14, .3, f) * mix(.5, 1.8, g_bq.x);
       float r = length(p - (w + dfield(w, ph)));
       cov = max(cov, (1. - smoothstep(rad * .6, rad, r)) * (.3 + .7 * f));
     }
@@ -796,7 +821,7 @@ vec4 bgDots(vec2 p, float t){
 vec2 np(vec2 id, float ph){
   vec2 h = hash2(id);
   float m = 1. + floor(h.x * 2.);
-  return id + .5 + mix(.1, .48, u_bq.y) * vec2(sin(ph * m + h.y * 6.2831853), cos(ph + h.x * 6.2831853));
+  return id + .5 + mix(.1, .48, g_bq.y) * vec2(sin(ph * m + h.y * 6.2831853), cos(ph + h.x * 6.2831853));
 }
 float seg(vec2 g, vec2 a, vec2 b, float px){
   float d = sdSeg(g, a, b);
@@ -810,7 +835,7 @@ float nodeG(vec2 g, vec2 n, float px){
 vec2 netLayer(vec2 p, float ph, float scale, float seed, float soft){
   vec2 g = p * scale + seed * 13.7;
   vec2 id = floor(g);
-  float px = (scale / u_res.y) * soft * mix(.6, 2.5, u_bq.x);
+  float px = (scale / u_res.y) * soft * mix(.6, 2.5, g_bq.x);
   vec2 a = np(id + vec2(-1., -1.), ph), b = np(id + vec2(0., -1.), ph), c = np(id + vec2(1., -1.), ph);
   vec2 d = np(id + vec2(-1., 0.), ph), e = np(id, ph), f = np(id + vec2(1., 0.), ph);
   vec2 q = np(id + vec2(-1., 1.), ph), h = np(id + vec2(0., 1.), ph), i = np(id + vec2(1., 1.), ph);
@@ -820,8 +845,8 @@ vec2 netLayer(vec2 p, float ph, float scale, float seed, float soft){
   return vec2(ln, nd);
 }
 vec4 bgNet(vec2 p, float t){
-  float ph = t * sp(mix(.15, 1.3, u_bp.x));
-  float sc = mix(3.2, 7., u_bp.y);
+  float ph = t * sp(mix(.15, 1.3, g_bp.x));
+  float sc = mix(3.2, 7., g_bp.y);
   vec2 l1 = netLayer(p, ph, sc, 0., 1.);
   vec2 l2 = netLayer(p + vec2(.3, .2), ph, sc * 1.7, 1., 3.5);
   vec2 l3 = netLayer(p - vec2(.2, .1), ph, sc * .6, 2., 1.5);
@@ -835,16 +860,16 @@ vec4 bgNet(vec2 p, float t){
 
 /* 3 Lichtbalken: unscharfe senkrechte Streifen */
 vec4 bgBars(vec2 p, float t){
-  float ph = t * sp(mix(.15, 1.2, u_bp.x));
+  float ph = t * sp(mix(.15, 1.2, g_bp.x));
   float asp = u_res.x / u_res.y;
   vec3 acc = vec3(0.); float aa = 0.;
   for (int i = 0; i < 22; i++) {
     float fi = float(i);
     float h1 = hash(vec2(fi, 1.7)), h2 = hash(vec2(fi, 3.1)), h3 = hash(vec2(fi, 7.7)), h4 = hash(vec2(fi, 9.3));
-    if (h4 > mix(.3, 1.05, u_bp.y)) continue;
-    float x = ((fi + h1 * .8) / 22. - .5) * asp * 1.1 + mix(.01, .25, u_bq.y) * sin(ph * (1. + floor(h2 * 2.)) + h3 * 6.2831853);
-    float w = mix(.003, .055, h2 * h2) * mix(.5, 2., u_bq.x);
-    float yc = (h3 - .5) * .8 + mix(.05, .5, u_bq.y) * sin(ph * (1. + floor(h4 * 3.)) + h1 * 6.2831853);
+    if (h4 > mix(.3, 1.05, g_bp.y)) continue;
+    float x = ((fi + h1 * .8) / 22. - .5) * asp * 1.1 + mix(.01, .25, g_bq.y) * sin(ph * (1. + floor(h2 * 2.)) + h3 * 6.2831853);
+    float w = mix(.003, .055, h2 * h2) * mix(.5, 2., g_bq.x);
+    float yc = (h3 - .5) * .8 + mix(.05, .5, g_bq.y) * sin(ph * (1. + floor(h4 * 3.)) + h1 * 6.2831853);
     float hl = mix(.3, 1.2, 1. - h2);
     float dx = (p.x - x) / w, dy = (p.y - yc) / hl;
     float v = exp(-dx * dx) * exp(-dy * dy) * mix(.5, 1., h3);
@@ -857,16 +882,16 @@ vec4 bgBars(vec2 p, float t){
 
 /* 4 Kugeln: überlappende Glaskugeln mit leuchtendem Rand */
 vec4 bgSpheres(vec2 p, float t){
-  float ph = t * sp(mix(.12, 1., u_bp.x));
+  float ph = t * sp(mix(.12, 1., g_bp.x));
   vec3 acc = vec3(0.); float aa = 0.;
   float asp = u_res.x / u_res.y;
   for (int i = 0; i < 9; i++) {
     float fi = float(i);
-    if (hash(vec2(fi, 2.9)) > mix(.35, 1.05, u_bp.y)) continue;
+    if (hash(vec2(fi, 2.9)) > mix(.35, 1.05, g_bp.y)) continue;
     float h = hash(vec2(fi, 4.2)), h2 = hash(vec2(fi, 8.1));
-    float R = mix(.14, .3, h) * mix(.5, 1.6, u_bq.x) * mix(1., asp, .5);
+    float R = mix(.14, .3, h) * mix(.5, 1.6, g_bq.x) * mix(1., asp, .5);
     vec2 c0 = vec2((fract(fi * .7548777 + .13) - .5) * asp * 1.05, (fract(fi * .5698403 + .41) - .5) * 1.05);
-    vec2 c = c0 + vec2(mix(.02, .2, u_bq.y) * sin(ph * (1. + floor(h * 2.)) + fi * 1.3), mix(.02, .2, u_bq.y) * sin(ph * (1. + floor(h2 * 2.)) + fi * 1.9));
+    vec2 c = c0 + vec2(mix(.02, .2, g_bq.y) * sin(ph * (1. + floor(h * 2.)) + fi * 1.3), mix(.02, .2, g_bq.y) * sin(ph * (1. + floor(h2 * 2.)) + fi * 1.9));
     vec2 q = (p - c) / R;
     float d = length(q);
     float ring = (1. - smoothstep(0., .035, abs(d - 1.))) * .9;
@@ -982,14 +1007,11 @@ void main(){
   float fr = mr * keep, fg = mg * keep, fb = mb * keep;
   sA *= u_showtxt * capA;
   vec4 dst = u_transp > .5 ? vec4(0.) : vec4(u_bg, 1.);
-  if (u_showbg > .5 && u_bgfx > .5) {
-    vec4 b;
-    if (u_bgfx < 1.5) b = bgDots(p, t);
-    else if (u_bgfx < 2.5) b = bgNet(p, t);
-    else if (u_bgfx < 3.5) b = bgBars(p, t);
-    else b = bgSpheres(p, t);
-    b.a *= u_bo;
-    dst = vec4(b.rgb * b.a, b.a) + dst * (1. - b.a);
+  if (u_showbg > .5) {
+    if (u_bgm.x > .5) { g_bp = u_bps[0]; g_bq = u_bqs[0]; vec4 b = bgDots(p, t); b.a *= u_bos[0]; dst = vec4(b.rgb * b.a, b.a) + dst * (1. - b.a); }
+    if (u_bgm.y > .5) { g_bp = u_bps[1]; g_bq = u_bqs[1]; vec4 b = bgNet(p, t); b.a *= u_bos[1]; dst = vec4(b.rgb * b.a, b.a) + dst * (1. - b.a); }
+    if (u_bgm.z > .5) { g_bp = u_bps[2]; g_bq = u_bqs[2]; vec4 b = bgBars(p, t); b.a *= u_bos[2]; dst = vec4(b.rgb * b.a, b.a) + dst * (1. - b.a); }
+    if (u_bgm.w > .5) { g_bp = u_bps[3]; g_bq = u_bqs[3]; vec4 b = bgSpheres(p, t); b.a *= u_bos[3]; dst = vec4(b.rgb * b.a, b.a) + dst * (1. - b.a); }
   }
   dst.rgb = tcc * vec3(fr, fg, fb) + dst.rgb * (1. - vec3(fr, fg, fb));
   float fa = max(fr, max(fg, fb));
@@ -1019,7 +1041,7 @@ const loc = gl.getAttribLocation(prog, 'a');
 gl.enableVertexAttribArray(loc);
 gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
 const U = {};
-['u_tex', 'u_res', 'u_time', 'u_fx', 'u_p', 'u_bg', 'u_c1', 'u_c2', 'u_sc', 'u_ang', 'u_ow', 'u_hollow', 'u_transp', 'u_loop', 'u_solid', 'u_off', 'u_pulse', 'u_kc', 'u_cap', 'u_bgfx', 'u_bo', 'u_bp', 'u_bq', 'u_ba', 'u_bb', 'u_showbg', 'u_showtxt'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
+['u_tex', 'u_res', 'u_time', 'u_fx', 'u_p', 'u_bg', 'u_c1', 'u_c2', 'u_sc', 'u_ang', 'u_ow', 'u_hollow', 'u_transp', 'u_loop', 'u_solid', 'u_off', 'u_pulse', 'u_kc', 'u_cap', 'u_bgm', 'u_bos', 'u_bps', 'u_bqs', 'u_ba', 'u_bb', 'u_showbg', 'u_showtxt'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
 const texture = gl.createTexture();
 gl.bindTexture(gl.TEXTURE_2D, texture);
 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -1240,11 +1262,14 @@ function render() {
   gl.uniform2f(U.u_cap, cp.on && cp.style < 3 ? cp.tr : 0, cp.on && cp.style < 3 ? cp.style : -1);
   gl.uniform1f(U.u_loop, rec && rec.loop ? rec.secs : 0);
   gl.uniform2f(U.u_off, state.ox, -state.oy);
-  gl.uniform1f(U.u_bgfx, state.bgfx);
-  const B = state.bgp[state.bgfx].length ? state.bgp[state.bgfx] : [.5, .5, .5, .5, .6, 1];
-  gl.uniform3f(U.u_bp, B[0], B[2], (R > .001 && mu.tgtBg) ? Math.min(1, B[4] + R * .8) : B[4]);
-  gl.uniform2f(U.u_bq, B[1], B[3]);
-  gl.uniform1f(U.u_bo, B[5]);
+  const bps = [], bqs = [], bos = [];
+  for (let k = 1; k <= 4; k++) {
+    const B = state.bgp[k];
+    bps.push(B[0], B[2], (R > .001 && mu.tgtBg) ? Math.min(1, B[4] + R * .8) : B[4]);
+    bqs.push(B[1], B[3]); bos.push(B[5]);
+  }
+  gl.uniform4f(U.u_bgm, state.bgsel[1] ? 1 : 0, state.bgsel[2] ? 1 : 0, state.bgsel[3] ? 1 : 0, state.bgsel[4] ? 1 : 0);
+  gl.uniform3fv(U.u_bps, bps); gl.uniform2fv(U.u_bqs, bqs); gl.uniform1fv(U.u_bos, bos);
   gl.uniform3fv(U.u_ba, hex(state.bga));
   gl.uniform3fv(U.u_bb, hex(state.bgb));
   gl.uniform1f(U.u_showbg, state.layer !== 1 ? 1 : 0);
@@ -1368,32 +1393,46 @@ function buildChips(el, items, current, onPick, styleFn) {
 }
 
 function buildSwatches() {
-  const box = $('swatches'); box.replaceChildren();
-  PALETTES.forEach((p, i) => {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'sw';
-    b.title = tr(p.name); b.setAttribute('aria-label', tr(p.name)); b.setAttribute('aria-pressed', i === state.pal);
-    b.style.background = p.bg;
-    b.innerHTML = `<i style="background:linear-gradient(135deg, ${p.c1}, ${p.c2})"></i>`;
-    b.addEventListener('click', () => applyPalette(i));
-    box.append(b);
-  });
+  const mk = (box, cur, face, inner, pick) => {
+    box.replaceChildren();
+    PALETTES.forEach((p, i) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'sw';
+      b.title = tr(p.name); b.setAttribute('aria-label', tr(p.name)); b.setAttribute('aria-pressed', i === cur);
+      b.style.background = face(p);
+      b.innerHTML = `<i style="background:${inner(p)}"></i>`;
+      b.addEventListener('click', () => pick(i));
+      box.append(b);
+    });
+  };
+  mk($('swatches'), state.pal, p => p.bg, p => `linear-gradient(135deg, ${p.c1}, ${p.c2})`, applyPalette);
+  mk($('swBg'), state.palBg, p => p.bg, p => `linear-gradient(135deg, ${p.c2}, ${p.c1})`, applyBgPalette);
+  mk($('swTxt'), state.palTx, () => '#2a2d35', p => `linear-gradient(135deg, ${p.c1}, ${p.c2})`, applyTxtPalette);
 }
 
 const ICON_PAUSE = '<svg viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><rect x="4" y="3" width="3.4" height="12" rx="1"/><rect x="10.6" y="3" width="3.4" height="12" rx="1"/></svg>';
 const ICON_PLAY  = '<svg viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path d="M5 3.2v11.6a.5.5 0 0 0 .76.43l9.3-5.8a.5.5 0 0 0 0-.86l-9.3-5.8A.5.5 0 0 0 5 3.2Z"/></svg>';
 function syncPlay() {
-  const b = $('playBtn');
-  b.innerHTML = state.playing ? ICON_PAUSE : ICON_PLAY;
-  const txt = tr(state.playing ? 'Animation anhalten' : 'Animation abspielen');
+  const b = $('playBtn'), on = state.song ? !audio.paused : state.playing;
+  b.innerHTML = on ? ICON_PAUSE : ICON_PLAY;
+  const txt = tr(state.song ? (on ? 'Vorschau anhalten' : 'Vorschau mit Song abspielen') : (on ? 'Animation anhalten' : 'Animation abspielen'));
   b.title = txt + ' (' + tr('Leertaste') + ')'; b.setAttribute('aria-label', txt);
 }
 
 /* ---------- Aktionen ---------- */
 $('text').addEventListener('input', e => { state.text = e.target.value; drawText(); });
-$('playBtn').addEventListener('click', () => { state.playing = !state.playing; syncPlay(); });
+/* Mit Song steuert der Knopf Song und Vorschau zusammen, ohne Song nur die Animation */
+function togglePlay() {
+  if (state.song && audio.src) {
+    if (!ensureAudio()) return;
+    if (audio.paused) { state.playing = true; audio.play().catch(() => {}); } else audio.pause();
+    syncPlay(); return;
+  }
+  state.playing = !state.playing; syncPlay();
+}
+$('playBtn').addEventListener('click', togglePlay);
 document.addEventListener('keydown', e => {
   if (e.code === 'Space' && !/^(TEXTAREA|INPUT|BUTTON)$/.test(document.activeElement.tagName)) {
-    e.preventDefault(); state.playing = !state.playing; syncPlay();
+    e.preventDefault(); togglePlay();
   }
 });
 $('shuffleBtn').addEventListener('click', () => {
@@ -1474,8 +1513,19 @@ function applyColors() {
 }
 function applyPalette(i) {
   const p = PALETTES[i];
-  state.pal = i; state.col = { bg: p.bg, c1: p.c1, c2: p.c2, oc: p.c2 };
+  state.pal = i; state.palBg = i; state.palTx = i; state.col = { bg: p.bg, c1: p.c1, c2: p.c2, oc: p.c2 };
   state.bga = p.c2; state.bgb = p.c1; state.key = null; syncKeyBtn();
+  applyColors(); buildSwatches();
+}
+/* Hintergrund und Schrift getrennt wählen */
+function applyBgPalette(i) {
+  const p = PALETTES[i];
+  state.pal = -1; state.palBg = i; state.col.bg = p.bg; state.bga = p.c2; state.bgb = p.c1; state.key = null; syncKeyBtn();
+  applyColors(); buildSwatches();
+}
+function applyTxtPalette(i) {
+  const p = PALETTES[i];
+  state.pal = -1; state.palTx = i; state.col.c1 = p.c1; state.col.c2 = p.c2; state.col.oc = p.c2;
   applyColors(); buildSwatches();
 }
 function buildColorSliders() {
@@ -1483,7 +1533,7 @@ function buildColorSliders() {
   $('outSlider').replaceChildren(slider({ id: 's-ow', label: tr('Konturstärke'), min: 0, max: 1, step: .01, value: state.ow, fmt: fmtPct, onInput: v => { state.ow = v; } }));
 }
 [['cBg', 'bg'], ['cC1', 'c1'], ['cC2', 'c2'], ['cOc', 'oc']].forEach(([id, k]) =>
-  $(id).addEventListener('input', e => { state.col[k] = e.target.value; state.pal = -1; if (k === 'bg') { state.key = null; syncKeyBtn(); } buildSwatches(); dirty = true; }));
+  $(id).addEventListener('input', e => { state.col[k] = e.target.value; state.pal = -1; if (k === 'bg') { state.palBg = -1; state.key = null; syncKeyBtn(); } else state.palTx = -1; buildSwatches(); dirty = true; }));
 $('transp').addEventListener('change', e => { state.transp = e.target.checked; state.key = null; syncKeyBtn(); applyColors(); });
 $('hollow').addEventListener('change', e => {
   state.hollow = e.target.checked;
@@ -1502,7 +1552,7 @@ $('keyBtn').addEventListener('click', () => {
 
 /* ---------- Hintergrund-Animation ---------- */
 const BG_NAMES = ['Keiner', 'Punktfeld', 'Netz', 'Lichtbalken', 'Kugeln'];
-function syncBg() { const on = state.bgfx > 0; $('bgSliders').hidden = !on; $('bgColors').hidden = !on; }
+function syncBg() { const on = bgAny(); $('bgSliders').hidden = !on; $('bgColors').hidden = !on; $('bgEdit').hidden = !on; }
 const BG_LABELS = [
   [],
   ['Tempo', 'Punktgröße', 'Dichte', 'Wellenstärke', 'Helligkeit', 'Deckkraft'],
@@ -1511,19 +1561,38 @@ const BG_LABELS = [
   ['Tempo', 'Größe', 'Anzahl', 'Schwebebewegung', 'Helligkeit', 'Deckkraft'],
 ];
 function buildBgSliders() {
-  const i0 = state.bgfx;
-  if (!i0) { $('bgSliders').replaceChildren(); return; }
+  const i0 = state.bgedit;
+  if (!i0 || !state.bgsel[i0]) { $('bgSliders').replaceChildren(); $('bgEditName').textContent = ''; return; }
+  $('bgEditName').textContent = tr(BG_NAMES[i0]);
   $('bgSliders').replaceChildren(...BG_LABELS[i0].map((label, i) => slider({
     id: 'bg' + i, label: tr(label), min: 0, max: 1, step: .001, value: state.bgp[i0][i], fmt: fmtPct, onInput: v => { state.bgp[i0][i] = v; },
   })));
 }
 function buildBg() {
-  buildChips($('bgChips'), BG_NAMES.map(label => ({ label: tr(label) })), () => state.bgfx, i => { state.bgfx = i; buildBgSliders(); syncBg(); dirty = true; });
-  buildBgSliders();
-  syncBg();
+  const box = $('bgChips'); box.replaceChildren();
+  BG_NAMES.forEach((label, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = tr(label);
+    b.setAttribute('aria-pressed', i === 0 ? !bgAny() : !!state.bgsel[i]);
+    b.addEventListener('click', () => {
+      if (i === 0) state.bgsel = [0, 0, 0, 0, 0];
+      else { state.bgsel[i] = state.bgsel[i] ? 0 : 1; if (state.bgsel[i]) state.bgedit = i; else if (state.bgedit === i) state.bgedit = state.bgsel.findIndex((v, k) => k && v) > 0 ? state.bgsel.findIndex((v, k) => k && v) : 0; }
+      buildBg(); dirty = true;
+    });
+    box.append(b);
+  });
+  const sel = state.bgsel.map((v, k) => v ? k : 0).filter(Boolean);
+  $('bgEditPick').replaceChildren();
+  if (sel.length > 1) sel.forEach(k => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = tr(BG_NAMES[k]);
+    b.setAttribute('aria-pressed', k === state.bgedit);
+    b.addEventListener('click', () => { state.bgedit = k; buildBg(); });
+    $('bgEditPick').append(b);
+  });
+  $('bgEditPick').hidden = sel.length < 2;
+  buildBgSliders(); syncBg();
 }
-$('cBa').addEventListener('input', e => { state.bga = e.target.value; dirty = true; });
-$('cBb').addEventListener('input', e => { state.bgb = e.target.value; dirty = true; });
+$('cBa').addEventListener('input', e => { state.bga = e.target.value; state.palBg = -1; buildSwatches(); dirty = true; });
+$('cBb').addEventListener('input', e => { state.bgb = e.target.value; state.palBg = -1; buildSwatches(); dirty = true; });
 
 /* ---------- Export ---------- */
 const dlg = $('saveDlg'), res = $('expResult');
@@ -1575,7 +1644,7 @@ function stopRec(cancel) {
 function startRec() {
   const msg = $('expMsg');
   if (rec) { stopRec(true); return; }
-  if (state.layer === 2 && !state.bgfx) { msg.textContent = tr('Wähle zuerst unter »Hintergrund« eine Animation.'); return; }
+  if (state.layer === 2 && !bgAny()) { msg.textContent = tr('Wähle zuerst unter »Hintergrund« eine Animation.'); return; }
   if (state.lyr.on && state.lyr.items.length && state.song && songFileObj && !state.lyr.times && !state.syncDone && !syncing) {
     msg.textContent = tr('Auto-Sync läuft …');
     runAutoSync().then(ok => { if (ok) startRec(); else msg.textContent = $('lySyncMsg').textContent; });
@@ -1627,7 +1696,7 @@ function buildLayerChips() {
 function refreshExport() {
   let t = tr('Grundfarbe') + ': ' + (state.transp ? 'transparent' : state.col.bg.toUpperCase());
   if (state.transp && mode === 1) t += tr('. Transparentes Video gibt es nur als WebM in Chrome. Sonst hilft »Key-Grün als Hintergrund«.');
-  if (state.layer === 2 && !state.bgfx) t += tr('. Wähle zuerst unter »Hintergrund« eine Animation.');
+  if (state.layer === 2 && !bgAny()) t += tr('. Wähle zuerst unter »Hintergrund« eine Animation.');
   if (state.song && mode === 1) t += ' · ' + tr('Aufnahme = Songlänge') + ' (' + fmtTime(state.song.dur) + ')';
   $('expInfo').textContent = t;
 }
@@ -1658,6 +1727,7 @@ dlg.addEventListener('close', () => { stopRec(true); state.layer = 0; dirty = tr
 /* ---------- Musik ---------- */
 const audio = new Audio();
 audio.preload = 'auto';
+let stageSeekEl = null;
 let actx = null, analyser = null, monitor = null, recDest = null, freqBuf = null, songUrl = null, seekEl = null, wake = null;
 const fmtTime = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 function ensureAudio() {
@@ -1693,6 +1763,7 @@ function updateReact() {
     $('meter').firstElementChild.style.width = Math.round(m.react * 100) + '%';
     if (seekEl && !seekEl.contains(document.activeElement)) seekEl.setValue(audio.currentTime);
   }
+  if (stageSeekEl && state.song && !stageSeekEl.contains(document.activeElement)) stageSeekEl.setValue(audio.currentTime);
 }
 function syncSongBtn() {
   const b = $('songPlay'), t = tr(audio.paused ? 'Abspielen' : 'Pause');
@@ -1701,6 +1772,9 @@ function syncSongBtn() {
 function buildSeek() {
   seekEl = slider({ id: 's-seek', label: tr('Zeit'), min: 0, max: state.song ? state.song.dur : 1, step: .1, value: audio.currentTime || 0, fmt: fmtTime, onInput: v => { audio.currentTime = v; } });
   $('seekBox').replaceChildren(seekEl);
+  stageSeekEl = slider({ id: 's-seek2', label: tr('Zeit'), min: 0, max: state.song ? state.song.dur : 1, step: .1, value: audio.currentTime || 0, fmt: v => fmtTime(v) + (state.song ? ' / ' + fmtTime(state.song.dur) : ''), onInput: v => { audio.currentTime = v; } });
+  $('stageSeek').replaceChildren(stageSeekEl); $('stageSeek').hidden = !state.song;
+  syncPlay();
 }
 function buildMusic() {
   const m = state.music;
@@ -1795,7 +1869,7 @@ $('songFile').addEventListener('change', e => {
 });
 ['loadedmetadata', 'durationchange', 'canplay', 'playing'].forEach(ev => audio.addEventListener(ev, () => setSongDuration(audio.duration)));
 audio.addEventListener('error', () => { $('songInfo').hidden = false; $('songInfo').textContent = tr('Der Song konnte nicht gelesen werden. Versuche MP3, M4A oder WAV.'); });
-audio.addEventListener('play', syncSongBtn); audio.addEventListener('pause', syncSongBtn);
+audio.addEventListener('play', () => { syncSongBtn(); syncPlay(); }); audio.addEventListener('pause', () => { syncSongBtn(); syncPlay(); });
 $('songPlay').addEventListener('click', () => {
   if (!audio.src || !ensureAudio()) return;
   if (audio.paused) audio.play().catch(() => { if (!state.song) $('songInfo').textContent = tr('Der Song konnte nicht gelesen werden. Versuche MP3, M4A oder WAV.'); }); else audio.pause();
@@ -2221,6 +2295,7 @@ async function runAutoSync() {
     const r = alignLyrics(words, L.items);
     if (r.matched < Math.max(2, Math.round(r.total * .25))) { msg.textContent = tr('Zu wenig erkannt. Prüfe Sprache und Text.'); return false; }
     L.times = r.times; L.timesN = L.items.length; L.mode = 1; saveTimes(); rebuildTimeline(); buildLyrics(); dirty = true;
+    if (audio.paused && L.tl.length) audio.currentTime = Math.max(0, L.tl[0].s);   // Vorschau zeigt gleich die erste Zeile
     $('lySyncMsg').textContent = r.matched + ' / ' + r.total + ' ' + tr('Zeilen erkannt');
     return true;
   } catch (e) {
@@ -2255,7 +2330,7 @@ function drawCover() {
 }
 function setupCover() {
   applyPalette(3);                              // Glut
-  state.bgfx = 2; buildBg();                    // Netz
+  state.bgsel = [0, 0, 1, 0, 0]; state.bgedit = 2; buildBg();   // Netz
   state.fx = 3; buildFxGrid(); buildSliders();  // Flüssig
   state.vals[3][0] = .38; buildSliders();
   coverLook();
