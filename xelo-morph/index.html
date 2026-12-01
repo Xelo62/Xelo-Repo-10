@@ -220,6 +220,8 @@ input[type=color]::-moz-color-swatch { border: 0; border-radius: 6px; }
 /* Sprache und Kopfzeile rechts */
 .top-r { display: flex; align-items: center; gap: 14px; }
 .lang { display: flex; gap: 8px; }
+.saved { font-size: 13px; color: var(--fg-dim); white-space: nowrap; }
+@media (max-width: 700px) { .saved { display: none; } }
 .lang button { height: 36px; min-width: 44px; padding: 0 10px; border-radius: 12px; background: var(--btn); box-shadow: var(--raise-sm); font: 700 14px/1 var(--display); letter-spacing: .05em; color: var(--fg-dim); transition: color .15s, box-shadow .15s; }
 .lang button[aria-pressed="true"] { background: var(--card); box-shadow: var(--inset-sm); color: var(--accent); }
 .btn[aria-pressed="true"] { background: var(--card); box-shadow: var(--inset-sm); color: var(--accent); }
@@ -319,6 +321,8 @@ dialog::backdrop { background: rgba(8, 9, 12, .72); }
   <header class="top">
     <h1 class="mark"><button type="button" id="logoBtn" class="logo-btn" title="Startseite"><b>Xelo</b> <span>Morph</span></button></h1>
     <div class="top-r">
+    <span class="saved" id="savedMsg" aria-live="polite"></span>
+    <button class="btn" id="newBtn" type="button" data-t>Neu</button>
     <div class="lang" role="group" aria-label="Sprache">
       <button type="button" data-lang="en" aria-pressed="true">EN</button>
       <button type="button" data-lang="de" aria-pressed="false">DE</button>
@@ -755,6 +759,9 @@ const EN = {
  "Hintergrund pumpt zum Beat": "Background pumps to the beat",
  "Pump-Stärke": "Pump strength",
  "Lade unter »Musik« einen Song, dann pumpt der Hintergrund im Takt.": "Load a song under “Music” and the background pumps to the beat.",
+ "Neu": "New",
+ "Neu beginnen? Alle Einstellungen, Lyrics und der geladene Song werden gelöscht.": "Start over? All settings, lyrics and the loaded song will be deleted.",
+ "Automatisch gespeichert": "Saved automatically",
  "Kein Effekt": "No effect",
  "Tippe mehrere an, um sie zu mischen. Zersprengen und Punkte laufen nur allein.": "Tap several to mix them. Shatter and Dots only run on their own.",
  "Schrift bleibt ruhig": "Text stays still",
@@ -1936,6 +1943,10 @@ async function decodeDuration(file) {
 $('songFile').addEventListener('change', e => {
   const f = e.target.files && e.target.files[0];
   if (!f) return;
+  loadSongFile(f);
+  kvSet('song', { name: f.name, type: f.type, blob: f });      // für das Wiederöffnen merken
+});
+function loadSongFile(f) {
   if (songUrl) URL.revokeObjectURL(songUrl);
   audio.pause(); songFileObj = f; songUrl = URL.createObjectURL(f); audio.src = songUrl;
   state.songName = f.name.replace(/^[0-9a-f]{8}-/, '').replace(/\.[^.]+$/, '');
@@ -1947,7 +1958,7 @@ $('songFile').addEventListener('change', e => {
     if (state.song || audio.error || audio.src !== songUrl) return;
     if (!setSongDuration(await decodeDuration(songFileObj))) $('songInfo').textContent = tr('Tippe auf Abspielen, um den Song zu laden.');
   }, 1800);
-});
+}
 ['loadedmetadata', 'durationchange', 'canplay', 'playing'].forEach(ev => audio.addEventListener(ev, () => setSongDuration(audio.duration)));
 audio.addEventListener('error', () => { $('songInfo').hidden = false; $('songInfo').textContent = tr('Der Song konnte nicht gelesen werden. Versuche MP3, M4A oder WAV.'); });
 audio.addEventListener('play', () => { syncSongBtn(); syncPlay(); }); audio.addEventListener('pause', () => { syncSongBtn(); syncPlay(); });
@@ -2420,11 +2431,13 @@ function setupCover() {
 function enterApp() {
   if (!coverOn) return;
   coverOn = false;
-  state.size = 1; buildTypeSliders(); setFormat(0); syncFormatChips(); setPos(0, 0);
+  if (coverSnap) applySnap(coverSnap);
+  else { state.size = 1; buildTypeSliders(); setFormat(0); syncFormatChips(); setPos(0, 0); }
   cover.classList.add('leaving'); document.body.classList.remove('cover-open');
   setTimeout(() => { cover.hidden = true; }, 600);
 }
 function showCover() {
+  if (!coverOn) coverSnap = snapshot();
   coverOn = true; cover.hidden = false; void cover.offsetWidth; cover.classList.remove('leaving');
   document.body.classList.add('cover-open');
   coverLook();
@@ -2440,13 +2453,103 @@ addEventListener('resize', () => {
   dirty = true;
 });
 
+/* ---------- Automatisch sichern und wiederherstellen ---------- */
+const SAVE_KEY = 'xm-save-v1';
+const SAVE_KEYS = ['text', 'font', 'size', 'track', 'ox', 'oy', 'fxSel', 'fx', 'vals', 'pal', 'palBg', 'palTx', 'fmt', 'col', 'angle', 'ow', 'hollow', 'transp', 'bgsel', 'bgedit', 'bgp', 'bga', 'bgb'];
+const SAVE_MUSIC = ['src', 'tgtFx', 'tgtBg', 'tgtPulse', 'pumpAmt', 'sens', 'smooth'];
+const SAVE_LYR = ['on', 'text', 'style', 'per', 'S', 'E', 'lat', 'kc'];
+let noSave = false, lastSaved = '', coverSnap = null;
+function snapshot() {
+  const o = {};
+  SAVE_KEYS.forEach(k => { o[k] = state[k]; });
+  o.music = {}; SAVE_MUSIC.forEach(k => { o.music[k] = state.music[k]; });
+  o.lyr = {}; SAVE_LYR.forEach(k => { o.lyr[k] = state.lyr[k]; });
+  return JSON.parse(JSON.stringify(o));
+}
+const isHex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+const isNums = (a, n) => Array.isArray(a) && a.length === n && a.every(x => typeof x === 'number' && isFinite(x));
+/* Übernimmt nur, was zur aktuellen Version passt. Alles andere bleibt auf dem Standard. */
+function applySnap(sn) {
+  if (!sn || typeof sn !== 'object') return;
+  const num = (k, lo, hi) => { if (typeof sn[k] === 'number' && isFinite(sn[k]) && sn[k] >= lo && sn[k] <= hi) state[k] = sn[k]; };
+  if (typeof sn.text === 'string') state.text = sn.text.slice(0, 60);
+  num('font', 0, FONTS.length - 1); num('size', .3, 1.2); num('track', -.05, .4); num('ox', -.5, .5); num('oy', -.5, .5);
+  num('fx', 0, FX.length - 1); num('pal', -1, PALETTES.length - 1); num('palBg', -1, PALETTES.length - 1); num('palTx', -1, PALETTES.length - 1);
+  num('fmt', 0, FORMATS.length - 1); num('angle', 0, 360); num('ow', 0, 1); num('bgedit', 0, 4);
+  if (isNums(sn.fxSel, 6)) state.fxSel = sn.fxSel.map(v => (v ? 1 : 0));
+  if (Array.isArray(sn.vals) && sn.vals.length === FX.length && sn.vals.every((a, i) => isNums(a, FX[i].params.length))) state.vals = sn.vals;
+  if (sn.col && ['bg', 'c1', 'c2', 'oc'].every(k => isHex(sn.col[k]))) state.col = { bg: sn.col.bg, c1: sn.col.c1, c2: sn.col.c2, oc: sn.col.oc };
+  if (typeof sn.hollow === 'boolean') state.hollow = sn.hollow;
+  if (typeof sn.transp === 'boolean') state.transp = sn.transp;
+  if (isNums(sn.bgsel, 5)) state.bgsel = sn.bgsel.map(v => (v ? 1 : 0));
+  if (Array.isArray(sn.bgp) && sn.bgp.length === 5 && sn.bgp.slice(1).every(a => isNums(a, 6))) state.bgp = sn.bgp.map((a, i) => (i ? a : []));
+  if (isHex(sn.bga)) state.bga = sn.bga;
+  if (isHex(sn.bgb)) state.bgb = sn.bgb;
+  const m = sn.music || {};
+  ['src', 'pumpAmt', 'sens', 'smooth'].forEach(k => { if (typeof m[k] === 'number' && isFinite(m[k])) state.music[k] = m[k]; });
+  ['tgtFx', 'tgtBg', 'tgtPulse'].forEach(k => { if (typeof m[k] === 'boolean') state.music[k] = m[k]; });
+  const l = sn.lyr || {};
+  if (typeof l.on === 'boolean') state.lyr.on = l.on;
+  if (typeof l.text === 'string') state.lyr.text = l.text.slice(0, 8000);
+  ['style', 'per', 'S', 'E', 'lat'].forEach(k => { if (typeof l[k] === 'number' && isFinite(l[k])) state.lyr[k] = l[k]; });
+  if (isHex(l.kc)) state.lyr.kc = l.kc;
+  state.key = null; state.shuffled = false;
+  /* Oberfläche an den Zustand angleichen */
+  $('text').value = state.text; $('lyText').value = state.lyr.text; $('lyOn').checked = state.lyr.on; $('lyBody').hidden = !state.lyr.on;
+  buildFontChips(); syncFormatChips(); setFormat(state.fmt);
+  buildTypeSliders(); buildPos(); buildFxGrid(); buildSliders(); buildSwatches(); buildColorSliders(); buildBg(); buildMusic(); buildLyrics();
+  applyColors(); syncPlay(); syncKeyBtn(); updateLyrics();
+  document.fonts.load(`${FONTS[state.font].w} 48px ${FONTS[state.font].fam}`, state.text).then(drawText).catch(() => {});
+  dirty = true;
+}
+function loadSaved() {
+  try { const j = localStorage.getItem(SAVE_KEY); return j ? JSON.parse(j) : null; } catch (e) { return null; }
+}
+function autosave() {
+  if (coverOn || noSave) return;
+  try {
+    const j = JSON.stringify(snapshot());
+    if (j === lastSaved) return;
+    localStorage.setItem(SAVE_KEY, j); lastSaved = j;
+    const d = new Date();
+    $('savedMsg').textContent = tr('Automatisch gespeichert') + ' · ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  } catch (e) { /* Speicher voll oder gesperrt: App läuft trotzdem weiter */ }
+}
+setInterval(autosave, 1500);
+addEventListener('pagehide', autosave);
+document.addEventListener('visibilitychange', () => { if (document.hidden) autosave(); });
+/* Der Song liegt in IndexedDB, weil er für den normalen Browser-Speicher zu groß ist */
+const idb = () => new Promise((res, rej) => { const r = indexedDB.open('xelo-morph', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+async function kvSet(k, v) {
+  try { const db = await idb(); await new Promise((res, rej) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = res; t.onerror = () => rej(t.error); }); db.close(); } catch (e) { /* ohne Speicher weiter */ }
+}
+async function kvGet(k) {
+  try { const db = await idb(); const v = await new Promise((res, rej) => { const r = db.transaction('kv').objectStore('kv').get(k); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); db.close(); return v; } catch (e) { return null; }
+}
+async function kvDel(k) {
+  try { const db = await idb(); await new Promise((res, rej) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').delete(k); t.oncomplete = res; t.onerror = () => rej(t.error); }); db.close(); } catch (e) { /* egal */ }
+}
+$('newBtn').addEventListener('click', async () => {
+  if (!confirm(tr('Neu beginnen? Alle Einstellungen, Lyrics und der geladene Song werden gelöscht.'))) return;
+  noSave = true;
+  try {
+    localStorage.removeItem(SAVE_KEY);
+    Object.keys(localStorage).filter(k => k.startsWith('xm-times:')).forEach(k => localStorage.removeItem(k));
+  } catch (e) { /* egal */ }
+  await kvDel('song');
+  location.reload();
+});
+
 /* ---------- Start ---------- */
 function syncFormatChips() { buildChips($('formatChips'), FORMATS, () => state.fmt, setFormat); }
 syncFormatChips();
-buildChips($('fontChips'), FONTS, () => state.font, i => {
-  state.font = i; drawText();
-  document.fonts.load(`${FONTS[i].w} 48px ${FONTS[i].fam}`, state.text).then(drawText).catch(() => {});
-}, (b, f) => { b.style.fontFamily = f.fam; b.style.fontWeight = f.w; });
+function buildFontChips() {
+  buildChips($('fontChips'), FONTS, () => state.font, i => {
+    state.font = i; drawText();
+    document.fonts.load(`${FONTS[i].w} 48px ${FONTS[i].fam}`, state.text).then(drawText).catch(() => {});
+  }, (b, f) => { b.style.fontFamily = f.fam; b.style.fontWeight = f.w; });
+}
+buildFontChips();
 const ATTR_EL = [...document.querySelectorAll('[aria-label],[title],[alt]')];
 function applyStatic() {
   document.documentElement.lang = lang;
@@ -2474,7 +2577,11 @@ setFormat(0);
 document.fonts.load(`${FONTS[0].w} 48px ${FONTS[0].fam}`, state.text)
   .then(() => document.fonts.ready).then(drawText).catch(() => {});
 if (location.hash === '#xm-test') window.__xm = { state, audio, rebuildTimeline };
+const savedState = loadSaved();
+if (savedState) applySnap(savedState);
+coverSnap = savedState ? snapshot() : null;      // ohne Speicherstand bleibt der Look der Startseite als Ausgangspunkt
 setupCover();
+if (savedState) kvGet('song').then(v => { if (v && v.blob) loadSongFile(new File([v.blob], v.name || 'song', { type: v.type || '' })); });
 $('enterBtn').focus();
 requestAnimationFrame(frame);
 })();
