@@ -136,6 +136,10 @@ textarea:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
 .fx b { font: 700 21px/1 var(--display); letter-spacing: .06em; color: var(--fg); }
 .fx small { font-size: 12px; line-height: 1; letter-spacing: .04em; }
 .fx button:active { box-shadow: var(--inset-sm); }
+.fx button.fx-off { grid-column: 1 / -1; height: 56px; flex-direction: row; align-items: center; justify-content: flex-start; gap: 14px; }
+.fx button.fx-off b { font-size: 19px; }
+.fx-state { font-weight: 500; }
+.fx-state.on { color: var(--accent); }
 .fx button[aria-pressed="true"] { background: var(--card); box-shadow: var(--inset-sm); color: var(--accent); }
 
 /* Drehregler */
@@ -412,11 +416,13 @@ MORPH</textarea>
 
       <section>
         <h2 class="h" data-t>Vorlage</h2>
+        <p class="hint" style="margin:0" data-t>Tippe mehrere an, um sie zu mischen. Zersprengen und Punkte laufen nur allein.</p>
         <div class="fx" id="fxGrid" role="group" aria-label="Vorlage"></div>
       </section>
 
       <section>
         <h2 class="h" data-t>Regler</h2>
+        <div class="chips" id="fxPick" hidden></div>
         <div class="dial" id="dial" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100"></div>
         <div class="sliders" id="sliders"></div>
         <div class="row-actions">
@@ -426,6 +432,7 @@ MORPH</textarea>
           </button>
           <button class="btn" id="resetBtn" type="button" data-t>Zurücksetzen</button>
         </div>
+        <p class="hint fx-state" id="fxState" style="margin:0"></p>
       </section>
 
       <section>
@@ -601,7 +608,7 @@ const state = {
   fx: 0, vals: defaults(), pal: 0, fmt: 0,
   col: { bg: '#0c0c0e', c1: '#efe9dc', c2: '#b7ab92', oc: '#b7ab92' },
   angle: 120, ow: 0, hollow: false, transp: false, key: null,
-  palBg: 3, palTx: 3, bgsel: [0, 0, 0, 0, 0], bgedit: 0, bgp: [[], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1]], bga: '#b7ab92', bgb: '#efe9dc', layer: 0,
+  fxSel: [0, 0, 0, 1, 0, 0], shuffled: false, palBg: 3, palTx: 3, bgsel: [0, 0, 0, 0, 0], bgedit: 0, bgp: [[], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1]], bga: '#b7ab92', bgb: '#efe9dc', layer: 0,
   song: null, songName: '', pulseNow: 1,
   music: { src: 0, tgtFx: true, tgtBg: false, tgtPulse: true, pumpAmt: .5, sens: .6, smooth: .5, react: 0, peak: .12 },
   lyr: { on: false, text: 'Tonight we *rise*\nThe lights go down\nFeel the *beat*, feel the fire\nDance until the morning light', items: [], idx: 0, style: 5, per: 3.5, mode: 0, times: null, timesN: 0, S: 0, E: 0, lat: .25, tl: [], kc: '#ff6a1a' },
@@ -609,6 +616,8 @@ const state = {
   playing: !reduced, t: 0,
 };
 let rec = null;
+const fxOff = () => !state.fxSel.some(Boolean);
+const pIdx = () => (state.fxSel[4] ? 4 : state.fxSel[5] ? 5 : -1);
 const bgAny = () => state.bgsel.some(Boolean);
 
 /* ---------- Elemente ---------- */
@@ -746,6 +755,12 @@ const EN = {
  "Hintergrund pumpt zum Beat": "Background pumps to the beat",
  "Pump-Stärke": "Pump strength",
  "Lade unter »Musik« einen Song, dann pumpt der Hintergrund im Takt.": "Load a song under “Music” and the background pumps to the beat.",
+ "Kein Effekt": "No effect",
+ "Tippe mehrere an, um sie zu mischen. Zersprengen und Punkte laufen nur allein.": "Tap several to mix them. Shatter and Dots only run on their own.",
+ "Schrift bleibt ruhig": "Text stays still",
+ "Standardwerte.": "Default values.",
+ "Gemischt. Zurücksetzen stellt die Standardwerte wieder her.": "Shuffled. Reset restores the default values.",
+ "Eigene Werte. Zurücksetzen stellt die Standardwerte wieder her.": "Custom values. Reset restores the default values.",
  "Vorschau anhalten": "Pause preview",
  "Vorschau mit Song abspielen": "Play preview with song",
  "Farbwelt": "Color scheme",
@@ -768,8 +783,8 @@ const VS = `attribute vec2 a; varying vec2 v_uv;
 void main(){ v_uv = a * .5 + .5; gl_Position = vec4(a, 0., 1.); }`;
 
 const FS = `precision highp float;
-uniform sampler2D u_tex; uniform vec2 u_res; uniform float u_time; uniform int u_fx;
-uniform vec4 u_p; uniform vec3 u_bg; uniform vec3 u_c1; uniform vec3 u_c2; uniform vec3 u_sc;
+uniform sampler2D u_tex; uniform vec2 u_res; uniform float u_time; uniform vec4 u_fxm; uniform vec4 u_pa[4];
+uniform vec3 u_bg; uniform vec3 u_c1; uniform vec3 u_c2; uniform vec3 u_sc;
 uniform float u_ang; uniform float u_ow; uniform float u_hollow; uniform float u_transp; uniform float u_loop; uniform float u_solid;
 uniform float u_pulse; uniform vec3 u_kc; uniform vec2 u_cap;
 uniform vec2 u_off; uniform float u_bz; uniform vec4 u_bgm; uniform float u_bos[4]; uniform vec3 u_bps[4]; uniform vec2 u_bqs[4]; uniform vec3 u_ba; uniform vec3 u_bb; uniform float u_showbg; uniform float u_showtxt;
@@ -923,29 +938,35 @@ void main(){
   float ab = 0.;
   float t = u_time;
 
-  if (u_fx == 0) {            // Welle
-    float amp = u_p.x * .2;
-    float freq = mix(.4, 5., u_p.y);
-    float spd = sp(u_p.z * 3.);
-    float ang = u_p.w * 3.14159265;
+  if (u_fxm.x > .5) {         // Welle
+    vec4 P = u_pa[0];
+    float amp = P.x * .2;
+    float freq = mix(.4, 5., P.y);
+    float spd = sp(P.z * 3.);
+    float ang = P.w * 3.14159265;
     vec2 dir = vec2(cos(ang), sin(ang));
     vec2 perp = vec2(-dir.y, dir.x);
     float a = dot(p, dir) * freq * 6.2831853 + t * spd;
     float w = (sin(a) + .35 * sin(a * 2. - t * spd)) / 1.35;
     suv += perp * w * amp / k;
-  } else if (u_fx == 1) {     // Wirbel
-    float R = mix(.15, 1.1, u_p.y);
-    float d = length(p);
+  }
+  if (u_fxm.y > .5) {         // Wirbel (wirkt auf das schon verformte Bild)
+    vec4 P = u_pa[1];
+    vec2 p2 = (suv - .5) * k;
+    float R = mix(.15, 1.1, P.y);
+    float d = length(p2);
     float fall = 1. - smoothstep(0., R, d);
-    float a = u_p.x * 7. * fall * (1. + .6 * sin(t * sp(u_p.z * 2.5)));
+    float a = P.x * 7. * fall * (1. + .6 * sin(t * sp(P.z * 2.5)));
     float c = cos(a), s = sin(a);
-    vec2 q = mat2(c, -s, s, c) * p;
-    q *= 1. - u_p.w * .8 * fall;
+    vec2 q = mat2(c, -s, s, c) * p2;
+    q *= 1. - P.w * .8 * fall;
     suv = q / k + .5;
-  } else if (u_fx == 2) {     // Glitch
-    float inten = u_p.x;
-    float rows = mix(6., 60., u_p.y);
-    float rate = mix(.5, 14., u_p.w);
+  }
+  if (u_fxm.z > .5) {         // Glitch
+    vec4 P = u_pa[2];
+    float inten = P.x;
+    float rows = mix(6., 60., P.y);
+    float rate = mix(.5, 14., P.w);
     float tt;
     if (u_loop > 0.) { float n = max(1., floor(rate * u_loop + .5)); tt = mod(floor(t * n / u_loop + .0001), n); }
     else tt = floor(t * rate);
@@ -954,16 +975,18 @@ void main(){
     float r2 = hash(vec2(row * 1.7, tt + 13.));
     float on = step(1. - inten * .8, r);
     suv.x += (r2 - .5) * 2. * inten * .3 * on;
-    ab = u_p.z * .022 * (.15 + .85 * on);
-  } else if (u_fx == 3) {     // Flüssig
-    float sc = mix(.8, 5., u_p.y);
-    float amt = u_p.x * .3;
-    float an = t * sp(u_p.z * 1.6);
+    ab += P.z * .022 * (.15 + .85 * on);
+  }
+  if (u_fxm.w > .5) {         // Flüssig
+    vec4 P = u_pa[3];
+    float sc = mix(.8, 5., P.y);
+    float amt = P.x * .3;
+    float an = t * sp(P.z * 1.6);
     vec2 o1 = 1.3 * vec2(cos(an), sin(an));
     vec2 o2 = 1.3 * vec2(cos(2. - an), sin(2. - an));
     vec2 q = vec2(fbm(p * sc + o1), fbm(p * sc + vec2(5.2, 1.3) + o2));
     vec2 r = vec2(fbm(p * sc + 3. * q + vec2(1.7, 9.2) + o2 * .5), fbm(p * sc + 3. * q + vec2(8.3, 2.8) + o1 * .5));
-    suv += (mix(q, r, u_p.w) - .5) * 2. * amt / k;
+    suv += (mix(q, r, P.w) - .5) * 2. * amt / k;
   }
 
   suv = (suv - .5 - u_off) / u_pulse + .5 + u_off;
@@ -1049,7 +1072,7 @@ const loc = gl.getAttribLocation(prog, 'a');
 gl.enableVertexAttribArray(loc);
 gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
 const U = {};
-['u_tex', 'u_res', 'u_time', 'u_fx', 'u_p', 'u_bg', 'u_c1', 'u_c2', 'u_sc', 'u_ang', 'u_ow', 'u_hollow', 'u_transp', 'u_loop', 'u_solid', 'u_off', 'u_pulse', 'u_kc', 'u_cap', 'u_bz', 'u_bgm', 'u_bos', 'u_bps', 'u_bqs', 'u_ba', 'u_bb', 'u_showbg', 'u_showtxt'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
+['u_tex', 'u_res', 'u_time', 'u_fxm', 'u_pa', 'u_bg', 'u_c1', 'u_c2', 'u_sc', 'u_ang', 'u_ow', 'u_hollow', 'u_transp', 'u_loop', 'u_solid', 'u_off', 'u_pulse', 'u_kc', 'u_cap', 'u_bz', 'u_bgm', 'u_bos', 'u_bps', 'u_bqs', 'u_ba', 'u_bb', 'u_showbg', 'u_showtxt'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
 const texture = gl.createTexture();
 gl.bindTexture(gl.TEXTURE_2D, texture);
 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -1213,11 +1236,11 @@ function buildParticles() {
 }
 /* Ablauf 0 bis 1 über einen Zyklus. Beim Schleifen-Export passt der Zyklus ganzzahlig in die Videolänge. */
 function particleE() {
-  const T = 11 - 7.5 * state.vals[state.fx][2];
+  const pi = pIdx(), T = 11 - 7.5 * state.vals[pi < 0 ? state.fx : pi][2];
   let ph;
   if (rec && rec.loop) ph = ((state.t * Math.max(1, Math.round(rec.secs / T)) / rec.secs) % 1 + 1) % 1;
   else ph = ((state.t / T) % 1 + 1) % 1;
-  return state.fx === 4 ? smooth(.15, .42, ph) * (1 - smooth(.6, .88, ph)) : smooth(.15, .5, ph) * (1 - smooth(.72, .95, ph));
+  return pi === 4 ? smooth(.15, .42, ph) * (1 - smooth(.6, .88, ph)) : smooth(.15, .5, ph) * (1 - smooth(.72, .95, ph));
 }
 function drawParticles(e, v, C, kind) {
   if (pDirty) buildParticles();
@@ -1245,13 +1268,19 @@ function drawParticles(e, v, C, kind) {
 /* ---------- Rendern ---------- */
 function render() {
   const C = state.col, mu = state.music, R = state.song ? mu.react : 0, cp = state.cap;
-  const v = state.vals[state.fx].slice();
-  if (R > .001 && mu.tgtFx) { if (state.fx === 5) v[3] = Math.min(1, v[3] + R * .5); else v[0] = Math.min(1, v[0] + R * .45); }
+  const sel = state.fxSel, pi = pIdx(), pa = [];
+  for (let k = 0; k < 4; k++) {
+    const w = state.vals[k].slice();
+    if (R > .001 && mu.tgtFx && sel[k]) w[0] = Math.min(1, w[0] + R * .45);
+    pa.push(w[0], w[1], w[2], w[3]);
+  }
+  const v = pi >= 0 ? state.vals[pi].slice() : state.vals[state.fx].slice();
+  if (R > .001 && mu.tgtFx && pi >= 0) { if (pi === 5) v[3] = Math.min(1, v[3] + R * .5); else v[0] = Math.min(1, v[0] + R * .45); }
   gl.useProgram(prog);
   gl.uniform2f(U.u_res, cv.width, cv.height);
   gl.uniform1f(U.u_time, state.t);
-  gl.uniform1i(U.u_fx, state.fx);
-  gl.uniform4f(U.u_p, v[0], v[1], v[2], v[3]);
+  gl.uniform4f(U.u_fxm, sel[0] ? 1 : 0, sel[1] ? 1 : 0, sel[2] ? 1 : 0, sel[3] ? 1 : 0);
+  gl.uniform4fv(U.u_pa, pa);
   gl.uniform3fv(U.u_bg, hex(C.bg));
   gl.uniform3fv(U.u_c1, hex(C.c1));
   gl.uniform3fv(U.u_c2, hex(C.c2));
@@ -1262,7 +1291,7 @@ function render() {
   gl.uniform1f(U.u_transp, state.transp ? 1 : 0);
   let pk = -1, e = 0, pv = v;
   if (cp.on && cp.style >= 3) { pk = cp.style === 3 ? 0 : 1; e = pk === 0 ? cp.tr : 1 - cp.tr; pv = pk === 0 ? [.5, .35, .5, .35] : [.85, .4, .5, .5]; }
-  else if (state.fx >= 4) { pk = state.fx === 4 ? 0 : 1; e = (pk === 0 && R > .001 && mu.tgtFx) ? Math.min(1, R * 1.25) : particleE(); }
+  else if (pi >= 0) { pk = pi === 4 ? 0 : 1; e = (pk === 0 && R > .001 && mu.tgtFx) ? Math.min(1, R * 1.25) : particleE(); }
   const pfx = pk >= 0;
   state.pulseNow = 1 + (R > .001 && mu.tgtPulse ? R * .1 : 0);
   gl.uniform1f(U.u_pulse, state.pulseNow);
@@ -1339,8 +1368,9 @@ function buildSliders() {
   box.replaceChildren(...fx.params.map((p, i) => [p, i]).slice(1).map(([[label, , kind], i]) => slider({
     id: 'p' + i, label: tr(label), min: 0, max: 1, step: .001, value: state.vals[state.fx][i],
     fmt: kind === 'deg' ? fmtDeg : fmtPct,
-    onInput: v => { state.vals[state.fx][i] = v; },
+    onInput: v => { state.vals[state.fx][i] = v; state.shuffled = false; syncFxUi(); },
   })));
+  syncFxUi();
 }
 
 /* Drehregler für den ersten Wert jeder Vorlage: 270° Bogen, unten offen */
@@ -1357,7 +1387,7 @@ function buildDial() {
     out.textContent = Math.round(v * 100) + ' %';
     box.setAttribute('aria-valuenow', Math.round(v * 100));
   };
-  const set = v => { state.vals[state.fx][0] = v; paint(v); dirty = true; };
+  const set = v => { state.vals[state.fx][0] = v; state.shuffled = false; paint(v); syncFxUi(); dirty = true; };
   const fromEvent = e => {
     const r = box.getBoundingClientRect();
     const a = Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180 / Math.PI;
@@ -1383,11 +1413,50 @@ function buildFxGrid() {
   const grid = $('fxGrid'); grid.replaceChildren();
   FX.forEach((f, i) => {
     const b = document.createElement('button'); b.type = 'button';
-    b.setAttribute('aria-pressed', i === state.fx);
+    b.setAttribute('aria-pressed', !!state.fxSel[i]);
     b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[i]}</svg><b>${tr(f.name)}</b><small>${tr(f.tag)}</small>`;
-    b.addEventListener('click', () => { state.fx = i; buildFxGrid(); buildSliders(); dirty = true; });
+    b.addEventListener('click', () => {
+      const S = state.fxSel;
+      if (S[i]) {                                   // ausschalten
+        S[i] = 0;
+        if (state.fx === i) { const n = S.findIndex(Boolean); if (n >= 0) state.fx = n; }
+      } else {
+        if (i >= 4) S.fill(0); else { S[4] = 0; S[5] = 0; }   // Zersprengen und Punkte laufen nur allein
+        S[i] = 1; state.fx = i;
+      }
+      state.shuffled = false; buildFxGrid(); buildSliders(); dirty = true;
+    });
     grid.append(b);
   });
+  const off = document.createElement('button'); off.type = 'button'; off.className = 'fx-off';
+  off.setAttribute('aria-pressed', fxOff());
+  off.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M6.3 6.3l11.4 11.4"/></svg><b>${tr('Kein Effekt')}</b><small>${tr('Schrift bleibt ruhig')}</small>`;
+  off.addEventListener('click', () => { state.fxSel.fill(0); buildFxGrid(); dirty = true; });
+  grid.append(off);
+  syncFxUi();
+}
+/* Ein Chip pro aktivem Effekt: darauf stellst du die Regler ein */
+function syncFxUi() {
+  const off = fxOff(), def = defaults()[state.fx];
+  const changed = state.vals[state.fx].some((v, i) => Math.abs(v - def[i]) > .002);
+  const act = state.fxSel.map((v, k) => v ? k : -1).filter(k => k >= 0);
+  const pick = $('fxPick');
+  pick.replaceChildren();
+  if (act.length > 1) act.forEach(k => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = tr(FX[k].name);
+    b.setAttribute('aria-pressed', k === state.fx);
+    b.addEventListener('click', () => { state.fx = k; buildSliders(); });
+    pick.append(b);
+  });
+  pick.hidden = act.length < 2;
+  ['dial', 'sliders'].forEach(id => { $(id).hidden = off; });
+  $('shuffleBtn').parentElement.hidden = off;
+  $('shuffleBtn').setAttribute('aria-pressed', !off && state.shuffled && changed);
+  $('resetBtn').classList.toggle('primary', !off && changed);
+  const st = $('fxState');
+  st.hidden = off;
+  st.classList.toggle('on', changed);
+  st.textContent = !changed ? tr('Standardwerte.') : tr(state.shuffled ? 'Gemischt. Zurücksetzen stellt die Standardwerte wieder her.' : 'Eigene Werte. Zurücksetzen stellt die Standardwerte wieder her.');
 }
 
 function buildChips(el, items, current, onPick, styleFn) {
@@ -1446,11 +1515,11 @@ document.addEventListener('keydown', e => {
 });
 $('shuffleBtn').addEventListener('click', () => {
   state.vals[state.fx] = state.vals[state.fx].map(() => .12 + Math.random() * .8);
-  buildSliders(); dirty = true;
+  state.shuffled = true; buildSliders(); dirty = true;
 });
 $('resetBtn').addEventListener('click', () => {
   state.vals[state.fx] = defaults()[state.fx].slice();
-  buildSliders(); dirty = true;
+  state.shuffled = false; buildSliders(); dirty = true;
 });
 /* ---------- Position der Schrift ---------- */
 const posSl = {};
