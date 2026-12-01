@@ -364,6 +364,7 @@ MORPH</textarea>
           <p class="hint" style="margin:0" id="lyTapMsg"></p>
           <p class="sub" data-t>Einlauf</p>
           <div class="chips" id="lyStyle" role="group" aria-label="Einlauf"></div>
+          <p class="hint" style="margin:0" data-t>Tippe mehrere an. Dann bekommt jede Zeile einen davon, im Wechsel.</p>
           <div class="sliders" id="lySliders"></div>
           <div id="lyTiming" class="stack" hidden>
             <p class="sub" data-t>Timing</p>
@@ -615,7 +616,7 @@ const state = {
   fxSel: [0, 0, 0, 1, 0, 0], shuffled: false, palBg: 3, palTx: 3, bgsel: [0, 0, 0, 0, 0], bgedit: 0, bgp: [[], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1]], bga: '#b7ab92', bgb: '#efe9dc', layer: 0,
   song: null, songName: '', pulseNow: 1,
   music: { src: 0, tgtFx: true, tgtBg: false, tgtPulse: true, pumpAmt: .5, sens: .6, smooth: .5, react: 0, peak: .12 },
-  lyr: { on: false, text: 'Tonight we *rise*\nThe lights go down\nFeel the *beat*, feel the fire\nDance until the morning light', items: [], idx: 0, style: 5, per: 3.5, mode: 0, times: null, timesN: 0, S: 0, E: 0, lat: .25, tl: [], kc: '#ff6a1a' },
+  lyr: { on: false, text: 'Tonight we *rise*\nThe lights go down\nFeel the *beat*, feel the fire\nDance until the morning light', items: [], idx: 0, styles: [1, 1, 1, 1, 1], per: 3.5, mode: 0, times: null, timesN: 0, S: 0, E: 0, lat: .25, tl: [], kc: '#ff6a1a' },
   cap: { on: false, tr: 0, style: 0, hide: false },
   playing: !reduced, t: 0,
 };
@@ -760,6 +761,8 @@ const EN = {
  "Pump-Stärke": "Pump strength",
  "Lade unter »Musik« einen Song, dann pumpt der Hintergrund im Takt.": "Load a song under “Music” and the background pumps to the beat.",
  "Neu": "New",
+ "Alle": "All",
+ "Tippe mehrere an. Dann bekommt jede Zeile einen davon, im Wechsel.": "Tap several. Each line then gets one of them, mixed.",
  "Neu beginnen? Alle Einstellungen, Lyrics und der geladene Song werden gelöscht.": "Start over? All settings, lyrics and the loaded song will be deleted.",
  "Automatisch gespeichert": "Saved automatically",
  "Kein Effekt": "No effect",
@@ -2075,7 +2078,8 @@ function capFrame() {
   const inT = Math.min(.5, dur * .25), outT = Math.min(.45, dur * .22);
   cp.tr = hide ? 1 : loc < inT ? 1 - smooth(0, 1, loc / inT) : loc > dur - outT ? smooth(0, 1, (loc - (dur - outT)) / outT) : 0;
   cp.hide = hide;
-  cp.style = L.style === 5 ? Math.floor(hashI(i) * 5) : L.style;
+  const on = L.styles.map((v, k) => v ? k : -1).filter(k => k >= 0);
+  cp.style = on.length ? on[Math.floor(hashI(i) * on.length) % on.length] : 0;   // mehrere gewählt: jede Zeile bekommt einen davon
 }
 
 /* Tippen im Takt: der Song läuft, jeder Tipp setzt den Beginn der nächsten Zeile */
@@ -2168,10 +2172,22 @@ $('tapClose').addEventListener('click', () => { tapAbort(); if (tapDlg.close) ta
 tapDlg.addEventListener('close', () => { if (tap) tapAbort(); });
 audio.addEventListener('ended', () => { if (tap && tap.running) tapFinish(); });
 
-const LY_STYLES = ['Glitch', 'Welle', 'Blende', 'Zersprengen', 'Punkte', 'Zufall'];
+const LY_STYLES = ['Glitch', 'Welle', 'Blende', 'Zersprengen', 'Punkte', 'Alle'];
 function buildLyrics() {
   const L = state.lyr;
-  buildChips($('lyStyle'), LY_STYLES.map(l => ({ label: tr(l) })), () => L.style, i => { L.style = i; dirty = true; });
+  const box = $('lyStyle'); box.replaceChildren();
+  LY_STYLES.forEach((label, i) => {
+    const all = L.styles.every(Boolean);
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = tr(label);
+    b.setAttribute('aria-pressed', i === 5 ? all : !!L.styles[i]);
+    b.addEventListener('click', () => {
+      if (i === 5) L.styles = [1, 1, 1, 1, 1];
+      else if (L.styles[i]) { if (L.styles.filter(Boolean).length > 1) L.styles[i] = 0; }   // mindestens einer bleibt an
+      else L.styles[i] = 1;
+      buildLyrics(); dirty = true;
+    });
+    box.append(b);
+  });
   $('lySliders').replaceChildren(slider({ id: 's-per', label: tr('Sekunden pro Zeile'), min: 1, max: 12, step: .5, value: L.per, fmt: v => v.toFixed(1) + ' s', onInput: v => { L.per = v; } }));
   $('lyKw').value = L.kc;
   const dur = state.song ? state.song.dur : 60, sec = v => v.toFixed(1) + ' s';
@@ -2457,7 +2473,7 @@ addEventListener('resize', () => {
 const SAVE_KEY = 'xm-save-v1';
 const SAVE_KEYS = ['text', 'font', 'size', 'track', 'ox', 'oy', 'fxSel', 'fx', 'vals', 'pal', 'palBg', 'palTx', 'fmt', 'col', 'angle', 'ow', 'hollow', 'transp', 'bgsel', 'bgedit', 'bgp', 'bga', 'bgb'];
 const SAVE_MUSIC = ['src', 'tgtFx', 'tgtBg', 'tgtPulse', 'pumpAmt', 'sens', 'smooth'];
-const SAVE_LYR = ['on', 'text', 'style', 'per', 'S', 'E', 'lat', 'kc'];
+const SAVE_LYR = ['on', 'text', 'styles', 'per', 'S', 'E', 'lat', 'kc'];
 let noSave = false, lastSaved = '', coverSnap = null;
 function snapshot() {
   const o = {};
@@ -2491,7 +2507,9 @@ function applySnap(sn) {
   const l = sn.lyr || {};
   if (typeof l.on === 'boolean') state.lyr.on = l.on;
   if (typeof l.text === 'string') state.lyr.text = l.text.slice(0, 8000);
-  ['style', 'per', 'S', 'E', 'lat'].forEach(k => { if (typeof l[k] === 'number' && isFinite(l[k])) state.lyr[k] = l[k]; });
+  if (isNums(l.styles, 5) && l.styles.some(Boolean)) state.lyr.styles = l.styles.map(v => (v ? 1 : 0));
+  else if (typeof l.style === 'number' && l.style >= 0 && l.style <= 5) state.lyr.styles = l.style === 5 ? [1, 1, 1, 1, 1] : [0, 1, 2, 3, 4].map(k => (k === l.style ? 1 : 0));   // alter Speicherstand
+  ['per', 'S', 'E', 'lat'].forEach(k => { if (typeof l[k] === 'number' && isFinite(l[k])) state.lyr[k] = l[k]; });
   if (isHex(l.kc)) state.lyr.kc = l.kc;
   state.key = null; state.shuffled = false;
   /* Oberfläche an den Zustand angleichen */
