@@ -139,8 +139,14 @@ textarea:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
 .fx button.fx-off { grid-column: 1 / -1; height: 56px; flex-direction: row; align-items: center; justify-content: flex-start; gap: 14px; }
 .fx button.fx-off b { font-size: 19px; }
 .fx-state { font-weight: 500; }
-.tabs { position: sticky; top: -28px; z-index: 4; display: flex; flex-wrap: wrap; gap: 6px; margin: -28px -26px 0; padding: 16px 26px 14px; background: var(--face); }
-.tabs .chip { flex: none; height: 40px; padding: 0 10px; font-size: 15px; }
+.tabs { position: sticky; top: -28px; z-index: 4; margin: -28px -26px 0; padding: 18px 26px 14px; background: var(--face); }
+.tab-track { display: flex; justify-content: space-between; gap: 4px; padding: 5px; border-radius: 20px; background: #373c47; border: 1px solid rgba(255, 255, 255, .06); box-shadow: inset 2px 2px 6px rgba(0, 0, 0, .35), inset -1px -1px 3px rgba(255, 255, 255, .04); }
+.tab { position: relative; flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 9px 6px 11px; border-radius: 15px; background: transparent; color: #98a0b0; font: 500 13px/1 var(--body); letter-spacing: .01em; transition: color .15s, background-color .15s, box-shadow .15s; }
+.tab svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.tab:hover { color: #d8dce4; background: rgba(255, 255, 255, .05); }
+.tab[aria-selected="true"] { color: #fff; background: linear-gradient(160deg, #50566a, #424858); box-shadow: 3px 3px 9px rgba(0, 0, 0, .4), -1px -1px 4px rgba(255, 255, 255, .07); }
+.tab[aria-selected="true"] svg { stroke: var(--accent); }
+.tab[aria-selected="true"]::after { content: ""; position: absolute; left: 22%; right: 22%; bottom: 4px; height: 3px; border-radius: 2px; background: var(--accent); }
 .thumbs { display: flex; flex-wrap: wrap; gap: 10px; }
 .thumbs:empty { display: none; }
 .thumb { position: relative; width: 64px; height: 64px; }
@@ -1920,17 +1926,26 @@ $('imgOn').addEventListener('change', e => { state.img.on = e.target.checked; sy
 $('imgTxt').addEventListener('change', e => { state.img.txt = e.target.checked; dirty = true; });
 
 /* ---------- Reiter ---------- */
+const TAB_ICON = {
+  text: '<path d="M5 7V5h14v2M12 5v14M9 19h6"/>',
+  effect: '<path d="M2 12c3-7 6-7 10 0s7 7 10 0"/>',
+  bg: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M3 17l5-5 4 4 3-3 6 6"/>',
+  color: '<path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/>',
+  music: '<path d="M9 17V5l11-2v12"/><circle cx="6.5" cy="17" r="2.5"/><circle cx="17.5" cy="15" r="2.5"/>',
+};
 const TABS = [['text', 'Text'], ['effect', 'Effekt'], ['bg', 'Hintergrund'], ['color', 'Farbe'], ['music', 'Musik']];
 let tabNow = 'text';
 try { const t = localStorage.getItem('xm-tab'); if (TABS.some(x => x[0] === t)) tabNow = t; } catch (e) { /* ohne Speicher */ }
 function buildTabs() {
-  const box = $('tabs'); box.replaceChildren();
+  const box = $('tabs'), track = document.createElement('div'); track.className = 'tab-track';
   TABS.forEach(([id, label]) => {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = tr(label);
-    b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', id === tabNow); b.setAttribute('aria-pressed', id === tabNow);
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'tab';
+    b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', id === tabNow);
+    b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${TAB_ICON[id]}</svg><span>${tr(label)}</span>`;
     b.addEventListener('click', () => setTab(id));
-    box.append(b);
+    track.append(b);
   });
+  box.replaceChildren(track);
   document.querySelectorAll('.panel > section[data-tab]').forEach(sec => { sec.hidden = sec.dataset.tab !== tabNow; });
 }
 function setTab(id) {
