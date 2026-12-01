@@ -444,6 +444,11 @@ MORPH</textarea>
             <input type="color" id="cBb" aria-label="Hintergrund-Farbe 2">
           </div>
         </div>
+        <div class="stack" id="bgPumpBox" hidden>
+          <label class="switch"><input type="checkbox" id="bgPump"><span data-t>Hintergrund pumpt zum Beat</span></label>
+          <div class="sliders" id="bgPumpSl"></div>
+          <p class="hint" style="margin:0" id="bgPumpHint" data-t>Lade unter »Musik« einen Song, dann pumpt der Hintergrund im Takt.</p>
+        </div>
       </section>
 
       <section>
@@ -598,7 +603,7 @@ const state = {
   angle: 120, ow: 0, hollow: false, transp: false, key: null,
   palBg: 3, palTx: 3, bgsel: [0, 0, 0, 0, 0], bgedit: 0, bgp: [[], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1]], bga: '#b7ab92', bgb: '#efe9dc', layer: 0,
   song: null, songName: '', pulseNow: 1,
-  music: { src: 0, tgtFx: true, tgtBg: false, tgtPulse: true, sens: .6, smooth: .5, react: 0, peak: .12 },
+  music: { src: 0, tgtFx: true, tgtBg: false, tgtPulse: true, pumpAmt: .5, sens: .6, smooth: .5, react: 0, peak: .12 },
   lyr: { on: false, text: 'Tonight we *rise*\nThe lights go down\nFeel the *beat*, feel the fire\nDance until the morning light', items: [], idx: 0, style: 5, per: 3.5, mode: 0, times: null, timesN: 0, S: 0, E: 0, lat: .25, tl: [], kc: '#ff6a1a' },
   cap: { on: false, tr: 0, style: 0, hide: false },
   playing: !reduced, t: 0,
@@ -738,6 +743,9 @@ const EN = {
  "Breite": "Width",
  "Anzahl": "Count",
  "Schwingung": "Sway",
+ "Hintergrund pumpt zum Beat": "Background pumps to the beat",
+ "Pump-Stärke": "Pump strength",
+ "Lade unter »Musik« einen Song, dann pumpt der Hintergrund im Takt.": "Load a song under “Music” and the background pumps to the beat.",
  "Vorschau anhalten": "Pause preview",
  "Vorschau mit Song abspielen": "Play preview with song",
  "Farbwelt": "Color scheme",
@@ -764,7 +772,7 @@ uniform sampler2D u_tex; uniform vec2 u_res; uniform float u_time; uniform int u
 uniform vec4 u_p; uniform vec3 u_bg; uniform vec3 u_c1; uniform vec3 u_c2; uniform vec3 u_sc;
 uniform float u_ang; uniform float u_ow; uniform float u_hollow; uniform float u_transp; uniform float u_loop; uniform float u_solid;
 uniform float u_pulse; uniform vec3 u_kc; uniform vec2 u_cap;
-uniform vec2 u_off; uniform vec4 u_bgm; uniform float u_bos[4]; uniform vec3 u_bps[4]; uniform vec2 u_bqs[4]; uniform vec3 u_ba; uniform vec3 u_bb; uniform float u_showbg; uniform float u_showtxt;
+uniform vec2 u_off; uniform float u_bz; uniform vec4 u_bgm; uniform float u_bos[4]; uniform vec3 u_bps[4]; uniform vec2 u_bqs[4]; uniform vec3 u_ba; uniform vec3 u_bb; uniform float u_showbg; uniform float u_showtxt;
 varying vec2 v_uv;
 vec3 g_bp; vec2 g_bq;
 
@@ -1008,10 +1016,10 @@ void main(){
   sA *= u_showtxt * capA;
   vec4 dst = u_transp > .5 ? vec4(0.) : vec4(u_bg, 1.);
   if (u_showbg > .5) {
-    if (u_bgm.x > .5) { g_bp = u_bps[0]; g_bq = u_bqs[0]; vec4 b = bgDots(p, t); b.a *= u_bos[0]; dst = vec4(b.rgb * b.a, b.a) + dst * (1. - b.a); }
-    if (u_bgm.y > .5) { g_bp = u_bps[1]; g_bq = u_bqs[1]; vec4 b = bgNet(p, t); b.a *= u_bos[1]; dst = vec4(b.rgb * b.a, b.a) + dst * (1. - b.a); }
-    if (u_bgm.z > .5) { g_bp = u_bps[2]; g_bq = u_bqs[2]; vec4 b = bgBars(p, t); b.a *= u_bos[2]; dst = vec4(b.rgb * b.a, b.a) + dst * (1. - b.a); }
-    if (u_bgm.w > .5) { g_bp = u_bps[3]; g_bq = u_bqs[3]; vec4 b = bgSpheres(p, t); b.a *= u_bos[3]; dst = vec4(b.rgb * b.a, b.a) + dst * (1. - b.a); }
+    if (u_bgm.x > .5) { g_bp = u_bps[0]; g_bq = u_bqs[0]; vec4 b = bgDots(p / u_bz, t); b.a *= u_bos[0]; dst = vec4(b.rgb * b.a, b.a) + dst * (1. - b.a); }
+    if (u_bgm.y > .5) { g_bp = u_bps[1]; g_bq = u_bqs[1]; vec4 b = bgNet(p / u_bz, t); b.a *= u_bos[1]; dst = vec4(b.rgb * b.a, b.a) + dst * (1. - b.a); }
+    if (u_bgm.z > .5) { g_bp = u_bps[2]; g_bq = u_bqs[2]; vec4 b = bgBars(p / u_bz, t); b.a *= u_bos[2]; dst = vec4(b.rgb * b.a, b.a) + dst * (1. - b.a); }
+    if (u_bgm.w > .5) { g_bp = u_bps[3]; g_bq = u_bqs[3]; vec4 b = bgSpheres(p / u_bz, t); b.a *= u_bos[3]; dst = vec4(b.rgb * b.a, b.a) + dst * (1. - b.a); }
   }
   dst.rgb = tcc * vec3(fr, fg, fb) + dst.rgb * (1. - vec3(fr, fg, fb));
   float fa = max(fr, max(fg, fb));
@@ -1041,7 +1049,7 @@ const loc = gl.getAttribLocation(prog, 'a');
 gl.enableVertexAttribArray(loc);
 gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
 const U = {};
-['u_tex', 'u_res', 'u_time', 'u_fx', 'u_p', 'u_bg', 'u_c1', 'u_c2', 'u_sc', 'u_ang', 'u_ow', 'u_hollow', 'u_transp', 'u_loop', 'u_solid', 'u_off', 'u_pulse', 'u_kc', 'u_cap', 'u_bgm', 'u_bos', 'u_bps', 'u_bqs', 'u_ba', 'u_bb', 'u_showbg', 'u_showtxt'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
+['u_tex', 'u_res', 'u_time', 'u_fx', 'u_p', 'u_bg', 'u_c1', 'u_c2', 'u_sc', 'u_ang', 'u_ow', 'u_hollow', 'u_transp', 'u_loop', 'u_solid', 'u_off', 'u_pulse', 'u_kc', 'u_cap', 'u_bz', 'u_bgm', 'u_bos', 'u_bps', 'u_bqs', 'u_ba', 'u_bb', 'u_showbg', 'u_showtxt'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
 const texture = gl.createTexture();
 gl.bindTexture(gl.TEXTURE_2D, texture);
 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -1265,9 +1273,10 @@ function render() {
   const bps = [], bqs = [], bos = [];
   for (let k = 1; k <= 4; k++) {
     const B = state.bgp[k];
-    bps.push(B[0], B[2], (R > .001 && mu.tgtBg) ? Math.min(1, B[4] + R * .8) : B[4]);
+    bps.push(B[0], B[2], (R > .001 && mu.tgtBg) ? Math.min(1, B[4] + R * .8 * mu.pumpAmt * 2) : B[4]);
     bqs.push(B[1], B[3]); bos.push(B[5]);
   }
+  gl.uniform1f(U.u_bz, 1 + ((R > .001 && mu.tgtBg) ? R * mu.pumpAmt * .3 : 0));
   gl.uniform4f(U.u_bgm, state.bgsel[1] ? 1 : 0, state.bgsel[2] ? 1 : 0, state.bgsel[3] ? 1 : 0, state.bgsel[4] ? 1 : 0);
   gl.uniform3fv(U.u_bps, bps); gl.uniform2fv(U.u_bqs, bqs); gl.uniform1fv(U.u_bos, bos);
   gl.uniform3fv(U.u_ba, hex(state.bga));
@@ -1552,7 +1561,7 @@ $('keyBtn').addEventListener('click', () => {
 
 /* ---------- Hintergrund-Animation ---------- */
 const BG_NAMES = ['Keiner', 'Punktfeld', 'Netz', 'Lichtbalken', 'Kugeln'];
-function syncBg() { const on = bgAny(); $('bgSliders').hidden = !on; $('bgColors').hidden = !on; $('bgEdit').hidden = !on; }
+function syncBg() { const on = bgAny(); $('bgSliders').hidden = !on; $('bgColors').hidden = !on; $('bgEdit').hidden = !on; $('bgPumpBox').hidden = !on; $('bgPumpHint').hidden = !!state.song; }
 const BG_LABELS = [
   [],
   ['Tempo', 'Punktgröße', 'Dichte', 'Wellenstärke', 'Helligkeit', 'Deckkraft'],
@@ -1589,8 +1598,11 @@ function buildBg() {
     $('bgEditPick').append(b);
   });
   $('bgEditPick').hidden = sel.length < 2;
+  $('bgPump').checked = state.music.tgtBg;
+  $('bgPumpSl').replaceChildren(slider({ id: 's-pump', label: tr('Pump-Stärke'), min: 0, max: 1, step: .01, value: state.music.pumpAmt, fmt: fmtPct, onInput: v => { state.music.pumpAmt = v; } }));
   buildBgSliders(); syncBg();
 }
+$('bgPump').addEventListener('change', e => { state.music.tgtBg = e.target.checked; buildMusic(); dirty = true; });
 $('cBa').addEventListener('input', e => { state.bga = e.target.value; state.palBg = -1; buildSwatches(); dirty = true; });
 $('cBb').addEventListener('input', e => { state.bgb = e.target.value; state.palBg = -1; buildSwatches(); dirty = true; });
 
@@ -1774,7 +1786,7 @@ function buildSeek() {
   $('seekBox').replaceChildren(seekEl);
   stageSeekEl = slider({ id: 's-seek2', label: tr('Zeit'), min: 0, max: state.song ? state.song.dur : 1, step: .1, value: audio.currentTime || 0, fmt: v => fmtTime(v) + (state.song ? ' / ' + fmtTime(state.song.dur) : ''), onInput: v => { audio.currentTime = v; } });
   $('stageSeek').replaceChildren(stageSeekEl); $('stageSeek').hidden = !state.song;
-  syncPlay();
+  syncPlay(); syncBg();
 }
 function buildMusic() {
   const m = state.music;
@@ -1783,7 +1795,7 @@ function buildMusic() {
   [['Effekt', 'tgtFx'], ['Hintergrund', 'tgtBg'], ['Puls', 'tgtPulse']].forEach(([l, k]) => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = tr(l);
     b.setAttribute('aria-pressed', m[k]);
-    b.addEventListener('click', () => { m[k] = !m[k]; b.setAttribute('aria-pressed', m[k]); dirty = true; });
+    b.addEventListener('click', () => { m[k] = !m[k]; b.setAttribute('aria-pressed', m[k]); if (k === 'tgtBg') $('bgPump').checked = m[k]; dirty = true; });
     box.append(b);
   });
   $('reactSliders').replaceChildren(
