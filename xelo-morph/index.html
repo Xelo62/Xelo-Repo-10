@@ -471,14 +471,15 @@ MORPH</textarea>
         <div class="thumbs" id="imgThumbs"></div>
         <div class="stack" id="imgBody" hidden>
           <label class="switch"><input type="checkbox" id="imgOn" checked><span data-t>Bild anzeigen</span></label>
-          <p class="sub" data-t>Bewegung</p>
-          <div class="chips" id="imgMode" role="group" aria-label="Bewegung"></div>
-          <div class="sliders" id="imgSliders"></div>
           <div class="stack" id="imgChangeBox" hidden>
             <p class="sub" data-t>Bildwechsel</p>
             <div class="chips" id="imgChange" role="group" aria-label="Bildwechsel"></div>
             <div class="sliders" id="imgSecs"></div>
+            <p class="hint" style="margin:0" id="imgChangeHint"></p>
           </div>
+          <p class="sub" data-t>Bewegung</p>
+          <div class="chips" id="imgMode" role="group" aria-label="Bewegung"></div>
+          <div class="sliders" id="imgSliders"></div>
           <label class="switch"><input type="checkbox" id="imgTxt"><span data-t>Bild füllt die Schrift</span></label>
         </div>
       </section>
@@ -657,7 +658,7 @@ const state = {
   fx: 0, vals: defaults(), pal: 0, fmt: 0,
   col: { bg: '#0c0c0e', c1: '#efe9dc', c2: '#b7ab92', oc: '#b7ab92' },
   angle: 120, ow: 0, hollow: false, transp: false, key: null,
-  img: { list: [], on: true, mode: 0, vals: [.5, .5, .5, 1], change: 0, secs: 6, txt: false, cur: 0, a: 0, b: 0, mix: 0, mixStart: 0, mixDur: 350, lastBeat: 0, prevR: 0 },
+  img: { list: [], on: true, mode: 0, vals: [.5, .5, .5, 1], change: 0, secs: 6, every: 1, beats: 0, txt: false, cur: 0, a: 0, b: 0, mix: 0, mixStart: 0, mixDur: 350, lastBeat: 0, prevR: 0 },
   fxSel: [0, 0, 0, 1, 0, 0], shuffled: false, expRes: 2, palBg: 3, palTx: 3, bgsel: [0, 0, 0, 0, 0], bgedit: 0, bgp: [[], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1]], bga: '#b7ab92', bgb: '#efe9dc', layer: 0,
   song: null, songName: '', pulseNow: 1,
   music: { srcs: [1, 0, 0], pk: [.12, .12, .12], tgtFx: true, tgtBg: true, tgtPulse: true, pumpAmt: .5, sens: .6, smooth: .5, react: 0, peak: .12 },
@@ -815,7 +816,11 @@ const EN = {
  "Ein Bild konnte nicht gelesen werden. Versuche JPG, PNG oder WEBP.": "Couldn’t read an image. Try JPG, PNG or WEBP.",
  "Bild anzeigen": "Show image", "Bewegung": "Motion", "Bildwechsel": "Image change",
  "Zoom & Drift": "Zoom & drift", "Kaleidoskop": "Kaleidoscope", "Spiegel": "Mirror", "Wellen": "Waves", "Kacheln": "Tiles",
- "Ein Bild": "One image", "Beat": "Beat", "Sekunden pro Bild": "Seconds per image", "Bild füllt die Schrift": "Image fills the text",
+ "Ein Bild": "One image", "Diashow": "Slideshow", "Wechsel alle … Beats": "Change every … beats",
+ "Zeigt nur das markierte Bild.": "Shows only the selected image.",
+ "Die Bilder wechseln nacheinander, mit weichem Übergang. Die Diashow läuft, wenn die Vorschau oder der Song läuft.": "Images change one after another with a soft fade. The slideshow runs while the preview or the song plays.",
+ "Wechselt im Takt der Musik. Dafür muss ein Song laufen.": "Changes with the music. A song has to be playing.",
+ "Pro Lyrics-Zeile ein neues Bild.": "A new image for each lyrics line.", "Beat": "Beat", "Sekunden pro Bild": "Seconds per image", "Bild füllt die Schrift": "Image fills the text",
  "Bereiche": "Sections",
  "Alle": "All",
  "Auflösung": "Resolution",
@@ -1825,7 +1830,7 @@ $('cBb').addEventListener('input', e => { state.bgb = e.target.value; state.palB
 /* ---------- Bilder ---------- */
 const IMG_MAX = 9, IMG_PX = 1920;
 const IMG_MODES = ['Zoom & Drift', 'Kaleidoskop', 'Spiegel', 'Wellen', 'Glitch', 'Kacheln'];
-const IMG_CHANGE = ['Ein Bild', 'Zeit', 'Beat', 'Zeile'];
+const IMG_CHANGE = ['Ein Bild', 'Diashow', 'Beat', 'Zeile'];
 let imgFiles = [];
 async function makeImage(file) {
   const bmp = await createImageBitmap(file);
@@ -1849,7 +1854,7 @@ async function makeImage(file) {
 const saveImgs = () => kvSet('imgs', imgFiles.map(f => ({ name: f.name, type: f.type, blob: f })));
 async function addImages(files, persist = true) {
   const I = state.img, hint = $('imgHint');
-  const room = IMG_MAX - I.list.length;
+  const room = IMG_MAX - I.list.length, before = I.list.length;
   let failed = 0;
   for (const f of [...files].slice(0, room)) {
     try { I.list.push(await makeImage(f)); imgFiles.push(f); } catch (e) { failed++; }
@@ -1857,6 +1862,7 @@ async function addImages(files, persist = true) {
   if (files.length > room) hint.textContent = tr('Mehr als 9 Bilder gehen nicht. Der Rest wurde weggelassen.');
   else if (failed) hint.textContent = tr('Ein Bild konnte nicht gelesen werden. Versuche JPG, PNG oder WEBP.');
   I.on = true;
+  if (persist && before <= 1 && I.list.length > 1) I.change = 1;      // ab zwei Bildern läuft zuerst eine Diashow
   if (persist) saveImgs();
   buildImg(); dirty = true;
 }
@@ -1878,7 +1884,7 @@ function imgFrame() {
     I.a = wrap(seg); I.b = wrap(seg + 1); I.mix = smooth(.82, 1, ph); return;
   }
   if (I.change === 2) {
-    if (R > .6 && I.prevR <= .6 && now - I.lastBeat > 350) { I.lastBeat = now; I.a = I.b; I.b = wrap(I.b + 1); I.mixStart = now; I.mixDur = 120; I.mix = 0; }
+    if (R > .6 && I.prevR <= .6 && now - I.lastBeat > 250 && ++I.beats >= I.every) { I.beats = 0; I.lastBeat = now; I.a = I.b; I.b = wrap(I.b + 1); I.mixStart = now; I.mixDur = 120; I.mix = 0; }
     I.prevR = R;
   } else {
     const t = state.lyr.on && state.lyr.items.length ? wrap(state.lyr.idx) : 0;
@@ -1915,9 +1921,13 @@ function buildImg() {
   $('imgSliders').replaceChildren(...L.map(([label, k]) => slider({ id: 'img' + k, label: tr(label), min: 0, max: 1, step: .001, value: I.vals[k], fmt: fmtPct, onInput: v => { I.vals[k] = v; } })));
   $('imgChangeBox').hidden = n < 2;
   if (n > 1) {
-    buildChips($('imgChange'), IMG_CHANGE.map(l => ({ label: tr(l) })), () => I.change, i => { I.change = i; I.mix = 0; I.mixStart = 0; I.a = I.b = I.cur; buildImg(); dirty = true; });
-    $('imgSecs').replaceChildren(...(I.change === 1 ? [slider({ id: 's-isecs', label: tr('Sekunden pro Bild'), min: 2, max: 20, step: .5, value: I.secs, fmt: v => v.toFixed(1) + ' s', onInput: v => { I.secs = v; } })] : []));
-  } else $('imgSecs').replaceChildren();
+    buildChips($('imgChange'), IMG_CHANGE.map(l => ({ label: tr(l) })), () => I.change, i => { I.change = i; I.mix = 0; I.mixStart = 0; I.beats = 0; I.a = I.b = I.cur; buildImg(); dirty = true; });
+    const sl = [];
+    if (I.change === 1) sl.push(slider({ id: 's-isecs', label: tr('Sekunden pro Bild'), min: 1, max: 20, step: .5, value: I.secs, fmt: v => v.toFixed(1) + ' s', onInput: v => { I.secs = v; } }));
+    if (I.change === 2) sl.push(slider({ id: 's-ievery', label: tr('Wechsel alle … Beats'), min: 1, max: 8, step: 1, value: I.every, fmt: v => String(v), onInput: v => { I.every = v; I.beats = 0; } }));
+    $('imgSecs').replaceChildren(...sl);
+    $('imgChangeHint').textContent = tr(['Zeigt nur das markierte Bild.', 'Die Bilder wechseln nacheinander, mit weichem Übergang. Die Diashow läuft, wenn die Vorschau oder der Song läuft.', 'Wechselt im Takt der Musik. Dafür muss ein Song laufen.', 'Pro Lyrics-Zeile ein neues Bild.'][I.change]);
+  } else { $('imgSecs').replaceChildren(); $('imgChangeHint').textContent = ''; }
   syncBg();
 }
 $('imgBtn').addEventListener('click', () => $('imgFile').click());
@@ -2775,7 +2785,7 @@ function snapshot() {
   SAVE_KEYS.forEach(k => { o[k] = state[k]; });
   o.music = {}; SAVE_MUSIC.forEach(k => { o.music[k] = state.music[k]; });
   o.lyr = {}; SAVE_LYR.forEach(k => { o.lyr[k] = state.lyr[k]; });
-  o.img = { on: state.img.on, mode: state.img.mode, vals: state.img.vals, change: state.img.change, secs: state.img.secs, txt: state.img.txt, cur: state.img.cur };
+  o.img = { on: state.img.on, mode: state.img.mode, vals: state.img.vals, change: state.img.change, secs: state.img.secs, every: state.img.every, txt: state.img.txt, cur: state.img.cur };
   o.v = 2;
   return JSON.parse(JSON.stringify(o));
 }
@@ -2809,7 +2819,8 @@ function applySnap(sn) {
   if (typeof im.txt === 'boolean') state.img.txt = im.txt;
   if (typeof im.mode === 'number' && im.mode >= 0 && im.mode < IMG_MODES.length) state.img.mode = im.mode | 0;
   if (typeof im.change === 'number' && im.change >= 0 && im.change < IMG_CHANGE.length) state.img.change = im.change | 0;
-  if (typeof im.secs === 'number' && im.secs >= 2 && im.secs <= 20) state.img.secs = im.secs;
+  if (typeof im.secs === 'number' && im.secs >= 1 && im.secs <= 20) state.img.secs = im.secs;
+  if (typeof im.every === 'number' && im.every >= 1 && im.every <= 8) state.img.every = Math.round(im.every);
   if (typeof im.cur === 'number' && im.cur >= 0 && im.cur < IMG_MAX) state.img.cur = im.cur | 0;
   if (isNums(im.vals, 4)) state.img.vals = im.vals.map(v => Math.min(1, Math.max(0, v)));
   const l = sn.lyr || {};
