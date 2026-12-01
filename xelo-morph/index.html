@@ -443,6 +443,11 @@ MORPH</textarea>
       <section>
         <h2 class="h" data-t>Hintergrund</h2>
         <div class="chips" id="bgChips" role="group" aria-label="Hintergrund-Animation"></div>
+        <div class="stack" id="bgPumpBox" hidden>
+          <label class="switch"><input type="checkbox" id="bgPump"><span data-t>Hintergrund pumpt zum Beat</span></label>
+          <div class="sliders" id="bgPumpSl"></div>
+          <p class="hint" style="margin:0" id="bgPumpHint" data-t>Lade unter »Musik« einen Song, dann pumpt der Hintergrund im Takt.</p>
+        </div>
         <div class="stack" id="bgEdit" hidden>
           <p class="hint" style="margin:0" data-t>Tippe mehrere an, dann liegen sie übereinander. Die Regler gelten für den markierten.</p>
           <div class="chips" id="bgEditPick" hidden></div>
@@ -455,11 +460,6 @@ MORPH</textarea>
             <input type="color" id="cBa" aria-label="Hintergrund-Farbe 1">
             <input type="color" id="cBb" aria-label="Hintergrund-Farbe 2">
           </div>
-        </div>
-        <div class="stack" id="bgPumpBox" hidden>
-          <label class="switch"><input type="checkbox" id="bgPump"><span data-t>Hintergrund pumpt zum Beat</span></label>
-          <div class="sliders" id="bgPumpSl"></div>
-          <p class="hint" style="margin:0" id="bgPumpHint" data-t>Lade unter »Musik« einen Song, dann pumpt der Hintergrund im Takt.</p>
         </div>
       </section>
 
@@ -550,6 +550,7 @@ MORPH</textarea>
   <div class="chips" id="expLayer" role="group" aria-label="Ebenen" style="margin-top:12px"></div>
   <p class="hint" id="expInfo"></p>
   <div id="expVideo" hidden>
+    <div class="chips" id="expRes" role="group" aria-label="Auflösung"></div>
     <div class="sliders" id="expDur"></div>
     <label class="switch"><input type="checkbox" id="loopSw" checked><span data-t>Nahtlose Schleife</span></label>
     <p class="hint" style="margin:0" id="loopHint" data-t>Bei einer Schleife wird das Tempo auf ganze Wiederholungen pro Video gerundet, damit Ende und Anfang zusammenpassen.</p>
@@ -613,9 +614,9 @@ const state = {
   fx: 0, vals: defaults(), pal: 0, fmt: 0,
   col: { bg: '#0c0c0e', c1: '#efe9dc', c2: '#b7ab92', oc: '#b7ab92' },
   angle: 120, ow: 0, hollow: false, transp: false, key: null,
-  fxSel: [0, 0, 0, 1, 0, 0], shuffled: false, palBg: 3, palTx: 3, bgsel: [0, 0, 0, 0, 0], bgedit: 0, bgp: [[], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1]], bga: '#b7ab92', bgb: '#efe9dc', layer: 0,
+  fxSel: [0, 0, 0, 1, 0, 0], shuffled: false, expRes: 2, palBg: 3, palTx: 3, bgsel: [0, 0, 0, 0, 0], bgedit: 0, bgp: [[], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1]], bga: '#b7ab92', bgb: '#efe9dc', layer: 0,
   song: null, songName: '', pulseNow: 1,
-  music: { src: 0, tgtFx: true, tgtBg: false, tgtPulse: true, pumpAmt: .5, sens: .6, smooth: .5, react: 0, peak: .12 },
+  music: { srcs: [1, 0, 0], pk: [.12, .12, .12], tgtFx: true, tgtBg: true, tgtPulse: true, pumpAmt: .5, sens: .6, smooth: .5, react: 0, peak: .12 },
   lyr: { on: false, text: 'Tonight we *rise*\nThe lights go down\nFeel the *beat*, feel the fire\nDance until the morning light', items: [], idx: 0, styles: [1, 1, 1, 1, 1], per: 3.5, mode: 0, times: null, timesN: 0, S: 0, E: 0, lat: .25, tl: [], kc: '#ff6a1a' },
   cap: { on: false, tr: 0, style: 0, hide: false },
   playing: !reduced, t: 0,
@@ -762,6 +763,7 @@ const EN = {
  "Lade unter »Musik« einen Song, dann pumpt der Hintergrund im Takt.": "Load a song under “Music” and the background pumps to the beat.",
  "Neu": "New",
  "Alle": "All",
+ "Auflösung": "Resolution",
  "Tippe mehrere an. Dann bekommt jede Zeile einen davon, im Wechsel.": "Tap several. Each line then gets one of them, mixed.",
  "Neu beginnen? Alle Einstellungen, Lyrics und der geladene Song werden gelöscht.": "Start over? All settings, lyrics and the loaded song will be deleted.",
  "Automatisch gespeichert": "Saved automatically",
@@ -1315,7 +1317,7 @@ function render() {
     bps.push(B[0], B[2], (R > .001 && mu.tgtBg) ? Math.min(1, B[4] + R * .8 * mu.pumpAmt * 2) : B[4]);
     bqs.push(B[1], B[3]); bos.push(B[5]);
   }
-  gl.uniform1f(U.u_bz, 1 + ((R > .001 && mu.tgtBg) ? R * mu.pumpAmt * .3 : 0));
+  gl.uniform1f(U.u_bz, 1 + ((R > .001 && mu.tgtBg) ? R * mu.pumpAmt * .5 : 0));
   gl.uniform4f(U.u_bgm, state.bgsel[1] ? 1 : 0, state.bgsel[2] ? 1 : 0, state.bgsel[3] ? 1 : 0, state.bgsel[4] ? 1 : 0);
   gl.uniform3fv(U.u_bps, bps); gl.uniform2fv(U.u_bqs, bqs); gl.uniform1fv(U.u_bos, bos);
   gl.uniform3fv(U.u_ba, hex(state.bga));
@@ -1745,20 +1747,22 @@ function startRec() {
   if (!mime) { msg.textContent = tr('Dieser Browser kann kein Video aufnehmen. Am Mac funktioniert Chrome.'); return; }
   const song = state.song;
   const rsecs = song ? song.dur + .25 : secs;
-  const bps = rsecs <= 60 ? 12e6 : rsecs <= 180 ? 8e6 : 6e6;
+  const [ew, eh] = expSize();
+  const bps = Math.max(2.5e6, (rsecs <= 60 ? 12e6 : rsecs <= 180 ? 8e6 : 6e6) * ew * eh / (1920 * 1080));
   let r;
+  setCanvasSize(ew, eh);
   try {
     if (song && !ensureAudio()) throw new Error('no audio');
     const stream = cv.captureStream(30);
     if (song) recDest.stream.getAudioTracks().forEach(tk => stream.addTrack(tk));
     r = new MediaRecorder(stream, Object.assign({ mimeType: mime, videoBitsPerSecond: bps }, song ? { audioBitsPerSecond: 192000 } : {}));
-  } catch (e) { msg.textContent = tr('Die Aufnahme konnte nicht starten.'); return; }
+  } catch (e) { restoreCanvasSize(); msg.textContent = tr('Die Aufnahme konnte nicht starten.'); return; }
   const chunks = [], wasPlaying = state.playing;
   r.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   r.onstop = () => {
     const cancelled = rec && rec.cancel;
     if (song) { audio.pause(); if (monitor) monitor.gain.value = 1; }
-    releaseScreen();
+    releaseScreen(); restoreCanvasSize();
     rec = null; state.playing = wasPlaying; syncPlay();
     $('prog').firstElementChild.style.setProperty('--w', '0%');
     $('recBtn').textContent = tr('Neu aufnehmen');
@@ -1788,6 +1792,7 @@ function refreshExport() {
   let t = tr('Grundfarbe') + ': ' + (state.transp ? 'transparent' : state.col.bg.toUpperCase());
   if (state.transp && mode === 1) t += tr('. Transparentes Video gibt es nur als WebM in Chrome. Sonst hilft »Key-Grün als Hintergrund«.');
   if (state.layer === 2 && !bgAny()) t += tr('. Wähle zuerst unter »Hintergrund« eine Animation.');
+  if (mode === 1) { const [w, h] = expSize(); t += ' · ' + w + ' × ' + h; }
   if (state.song && mode === 1) t += ' · ' + tr('Aufnahme = Songlänge') + ' (' + fmtTime(state.song.dur) + ')';
   $('expInfo').textContent = t;
 }
@@ -1796,8 +1801,17 @@ buildChips($('expMode'), [{ label: tr('Bild (PNG)') }, { label: 'Video' }], () =
   if (i === 0) showPng(); else res.replaceChildren();
   refreshExport();
 });
+/* Auflösung des Videos: kurze Seite 480, 720 oder 1080 Pixel, Seitenverhältnis bleibt */
+const RES = [{ label: '480p', px: 480 }, { label: '720p HD', px: 720 }, { label: '1080p Full HD', px: 1080 }];
+const expSize = () => {
+  const F = FORMATS[state.fmt], k = RES[state.expRes].px / Math.min(F.w, F.h);
+  return [Math.round(F.w * k / 2) * 2, Math.round(F.h * k / 2) * 2];
+};
+const setCanvasSize = (w, h) => { cv.width = w; cv.height = h; gl.viewport(0, 0, w, h); dirty = true; };
+const restoreCanvasSize = () => { const F = FORMATS[state.fmt]; setCanvasSize(F.w, F.h); };
+const buildRes = () => buildChips($('expRes'), RES.map(r => ({ label: r.label })), () => state.expRes, i => { state.expRes = i; refreshExport(); });
 const buildDur = () => $('expDur').replaceChildren(slider({ id: 's-dur', label: tr('Dauer'), min: 2, max: 300, step: 1, value: secs, fmt: v => v + ' s', onInput: v => { secs = v; } }));
-buildDur();
+buildDur(); buildRes();
 $('recBtn').addEventListener('click', startRec);
 $('saveBtn').addEventListener('click', () => {
   mode = 0; $('expVideo').hidden = true;
@@ -1842,12 +1856,15 @@ function updateReact() {
   if (!state.song || !analyser || audio.paused) { m.react *= .88; }
   else {
     analyser.getByteFrequencyData(freqBuf);
-    const [a, b] = [[1, 4], [4, 40], [40, 200], [1, 200]][m.src];
-    let sum = 0;
-    for (let i = a; i < b; i++) sum += freqBuf[i];
-    const raw = sum / (b - a) / 255;
-    m.peak = Math.max(raw, m.peak * .998);
-    const v = Math.pow(Math.min(1, raw / Math.max(m.peak, .12)), 2.4 - 1.7 * m.sens);
+    let v = 0;
+    [[1, 4], [4, 40], [40, 200]].forEach(([a, b], k) => {     // Bass, Mitten, Höhen: jedes gewählte Band zählt, das stärkste gewinnt
+      if (!m.srcs[k]) return;
+      let sum = 0;
+      for (let i = a; i < b; i++) sum += freqBuf[i];
+      const raw = sum / (b - a) / 255;
+      m.pk[k] = Math.max(raw, m.pk[k] * .998);
+      v = Math.max(v, Math.pow(Math.min(1, raw / Math.max(m.pk[k], .12)), 2.4 - 1.7 * m.sens));
+    });
     m.react += (v - m.react) * (v > m.react ? .95 - .55 * m.smooth : .6 - .54 * m.smooth);
   }
   if (!$('musicBody').hidden) {
@@ -1869,7 +1886,18 @@ function buildSeek() {
 }
 function buildMusic() {
   const m = state.music;
-  buildChips($('srcChips'), ['Bass', 'Mitten', 'Höhen', 'Alles'].map(l => ({ label: tr(l) })), () => m.src, i => { m.src = i; m.peak = .12; });
+  const sb = $('srcChips'); sb.replaceChildren();
+  ['Bass', 'Mitten', 'Höhen', 'Alles'].forEach((l, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = tr(l);
+    b.setAttribute('aria-pressed', i === 3 ? m.srcs.every(Boolean) : !!m.srcs[i]);
+    b.addEventListener('click', () => {
+      if (i === 3) m.srcs = [1, 1, 1];
+      else if (m.srcs[i]) { if (m.srcs.filter(Boolean).length > 1) m.srcs[i] = 0; }   // mindestens ein Band bleibt an
+      else m.srcs[i] = 1;
+      m.pk = [.12, .12, .12]; buildMusic();
+    });
+    sb.append(b);
+  });
   const box = $('tgtChips'); box.replaceChildren();
   [['Effekt', 'tgtFx'], ['Hintergrund', 'tgtBg'], ['Puls', 'tgtPulse']].forEach(([l, k]) => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = tr(l);
@@ -2471,8 +2499,8 @@ addEventListener('resize', () => {
 
 /* ---------- Automatisch sichern und wiederherstellen ---------- */
 const SAVE_KEY = 'xm-save-v1';
-const SAVE_KEYS = ['text', 'font', 'size', 'track', 'ox', 'oy', 'fxSel', 'fx', 'vals', 'pal', 'palBg', 'palTx', 'fmt', 'col', 'angle', 'ow', 'hollow', 'transp', 'bgsel', 'bgedit', 'bgp', 'bga', 'bgb'];
-const SAVE_MUSIC = ['src', 'tgtFx', 'tgtBg', 'tgtPulse', 'pumpAmt', 'sens', 'smooth'];
+const SAVE_KEYS = ['text', 'font', 'size', 'track', 'ox', 'oy', 'fxSel', 'fx', 'vals', 'pal', 'palBg', 'palTx', 'fmt', 'col', 'angle', 'ow', 'hollow', 'transp', 'expRes', 'bgsel', 'bgedit', 'bgp', 'bga', 'bgb'];
+const SAVE_MUSIC = ['srcs', 'tgtFx', 'tgtBg', 'tgtPulse', 'pumpAmt', 'sens', 'smooth'];
 const SAVE_LYR = ['on', 'text', 'styles', 'per', 'S', 'E', 'lat', 'kc'];
 let noSave = false, lastSaved = '', coverSnap = null;
 function snapshot() {
@@ -2480,6 +2508,7 @@ function snapshot() {
   SAVE_KEYS.forEach(k => { o[k] = state[k]; });
   o.music = {}; SAVE_MUSIC.forEach(k => { o.music[k] = state.music[k]; });
   o.lyr = {}; SAVE_LYR.forEach(k => { o.lyr[k] = state.lyr[k]; });
+  o.v = 2;
   return JSON.parse(JSON.stringify(o));
 }
 const isHex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
@@ -2491,7 +2520,7 @@ function applySnap(sn) {
   if (typeof sn.text === 'string') state.text = sn.text.slice(0, 60);
   num('font', 0, FONTS.length - 1); num('size', .3, 1.2); num('track', -.05, .4); num('ox', -.5, .5); num('oy', -.5, .5);
   num('fx', 0, FX.length - 1); num('pal', -1, PALETTES.length - 1); num('palBg', -1, PALETTES.length - 1); num('palTx', -1, PALETTES.length - 1);
-  num('fmt', 0, FORMATS.length - 1); num('angle', 0, 360); num('ow', 0, 1); num('bgedit', 0, 4);
+  num('expRes', 0, RES.length - 1); num('fmt', 0, FORMATS.length - 1); num('angle', 0, 360); num('ow', 0, 1); num('bgedit', 0, 4);
   if (isNums(sn.fxSel, 6)) state.fxSel = sn.fxSel.map(v => (v ? 1 : 0));
   if (Array.isArray(sn.vals) && sn.vals.length === FX.length && sn.vals.every((a, i) => isNums(a, FX[i].params.length))) state.vals = sn.vals;
   if (sn.col && ['bg', 'c1', 'c2', 'oc'].every(k => isHex(sn.col[k]))) state.col = { bg: sn.col.bg, c1: sn.col.c1, c2: sn.col.c2, oc: sn.col.oc };
@@ -2502,8 +2531,11 @@ function applySnap(sn) {
   if (isHex(sn.bga)) state.bga = sn.bga;
   if (isHex(sn.bgb)) state.bgb = sn.bgb;
   const m = sn.music || {};
-  ['src', 'pumpAmt', 'sens', 'smooth'].forEach(k => { if (typeof m[k] === 'number' && isFinite(m[k])) state.music[k] = m[k]; });
+  if (isNums(m.srcs, 3) && m.srcs.some(Boolean)) state.music.srcs = m.srcs.map(v => (v ? 1 : 0));
+  else if (typeof m.src === 'number' && m.src >= 0 && m.src <= 3) state.music.srcs = m.src === 3 ? [1, 1, 1] : [0, 1, 2].map(k => (k === m.src ? 1 : 0));   // alter Speicherstand
+  ['pumpAmt', 'sens', 'smooth'].forEach(k => { if (typeof m[k] === 'number' && isFinite(m[k])) state.music[k] = m[k]; });
   ['tgtFx', 'tgtBg', 'tgtPulse'].forEach(k => { if (typeof m[k] === 'boolean') state.music[k] = m[k]; });
+  if (sn.v !== 2) state.music.tgtBg = true;      // ältere Speicherstände: Beat-Pumpen einmal einschalten
   const l = sn.lyr || {};
   if (typeof l.on === 'boolean') state.lyr.on = l.on;
   if (typeof l.text === 'string') state.lyr.text = l.text.slice(0, 8000);
@@ -2514,7 +2546,7 @@ function applySnap(sn) {
   state.key = null; state.shuffled = false;
   /* Oberfläche an den Zustand angleichen */
   $('text').value = state.text; $('lyText').value = state.lyr.text; $('lyOn').checked = state.lyr.on; $('lyBody').hidden = !state.lyr.on;
-  buildFontChips(); syncFormatChips(); setFormat(state.fmt);
+  buildFontChips(); syncFormatChips(); setFormat(state.fmt); buildRes();
   buildTypeSliders(); buildPos(); buildFxGrid(); buildSliders(); buildSwatches(); buildColorSliders(); buildBg(); buildMusic(); buildLyrics();
   applyColors(); syncPlay(); syncKeyBtn(); updateLyrics();
   document.fonts.load(`${FONTS[state.font].w} 48px ${FONTS[state.font].fam}`, state.text).then(drawText).catch(() => {});
@@ -2584,7 +2616,7 @@ function setLang(l) {
   try { localStorage.setItem('xm-lang', l); } catch (e) { /* ohne Speicher */ }
   if (dlg.open) dlg.close();
   applyStatic();
-  buildTypeSliders(); buildPos(); buildFxGrid(); buildSliders(); buildSwatches(); buildColorSliders(); buildBg(); buildDur(); buildMusic(); buildLyrics(); syncPlay(); syncKeyBtn();
+  buildTypeSliders(); buildPos(); buildFxGrid(); buildSliders(); buildSwatches(); buildColorSliders(); buildBg(); buildDur(); buildRes(); buildMusic(); buildLyrics(); syncPlay(); syncKeyBtn();
   if (state.song) $('songBtn').textContent = tr('Anderen Song laden');
   $('lyInfo').textContent = lyInfoText();
 }
