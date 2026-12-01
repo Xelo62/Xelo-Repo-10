@@ -139,6 +139,16 @@ textarea:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
 .fx button.fx-off { grid-column: 1 / -1; height: 56px; flex-direction: row; align-items: center; justify-content: flex-start; gap: 14px; }
 .fx button.fx-off b { font-size: 19px; }
 .fx-state { font-weight: 500; }
+.tabs { position: sticky; top: -28px; z-index: 4; display: flex; flex-wrap: wrap; gap: 6px; margin: -28px -26px 0; padding: 16px 26px 14px; background: var(--face); }
+.tabs .chip { flex: none; height: 40px; padding: 0 10px; font-size: 15px; }
+.thumbs { display: flex; flex-wrap: wrap; gap: 10px; }
+.thumbs:empty { display: none; }
+.thumb { position: relative; width: 64px; height: 64px; }
+.thumb .pick { width: 100%; height: 100%; padding: 0; border-radius: 12px; overflow: hidden; background: var(--bg); box-shadow: var(--raise-sm); }
+.thumb .pick img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.thumb .pick[aria-pressed="true"] { box-shadow: var(--inset-sm), 0 0 0 2px var(--accent); }
+.thumb .del { position: absolute; top: -7px; right: -7px; width: 24px; height: 24px; border-radius: 50%; background: var(--btn); box-shadow: var(--raise-sm); font-size: 15px; line-height: 1; color: var(--fg); }
+.thumb .del:hover { color: var(--accent); }
 .fx-state.on { color: var(--accent); }
 .fx button[aria-pressed="true"] { background: var(--card); box-shadow: var(--inset-sm); color: var(--accent); }
 
@@ -288,7 +298,13 @@ dialog::backdrop { background: rgba(8, 9, 12, .72); }
   .stage { padding: 8px; border-radius: 16px; }
   #stage { width: min(100%, calc(30dvh * var(--ar))); }
   .panel { overflow: visible; padding: 24px 20px; margin-top: 12px; }
+  .tabs { position: static; margin: 0; padding: 0; }
   .fx { gap: 14px; }
+}
+@media (max-width: 560px) {
+  .top { height: auto; flex-wrap: wrap; row-gap: 10px; padding-block: 10px; }
+  .top-r { width: 100%; justify-content: space-between; gap: 8px; }
+  .top .btn { height: 40px; padding: 0 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
@@ -347,7 +363,8 @@ dialog::backdrop { background: rgba(8, 9, 12, .72); }
     </section>
 
     <aside class="panel" aria-label="Einstellungen">
-      <section>
+      <div class="tabs" id="tabs" role="tablist" aria-label="Bereiche"></div>
+      <section data-tab="text">
         <label class="h" for="text" data-t>Text</label>
         <textarea id="text" rows="2" maxlength="60" spellcheck="false">XELO
 MORPH</textarea>
@@ -355,7 +372,7 @@ MORPH</textarea>
         <div class="sliders" id="typeSliders"></div>
       </section>
 
-      <section>
+      <section data-tab="text">
         <h2 class="h">Lyrics</h2>
         <label class="switch"><input type="checkbox" id="lyOn"><span data-t>Lyrics-Modus</span></label>
         <div id="lyBody" class="stack" hidden>
@@ -394,7 +411,7 @@ MORPH</textarea>
         </div>
       </section>
 
-      <section>
+      <section data-tab="text">
         <h2 class="h">Position</h2>
         <div class="ball" id="ball" tabindex="0" role="group" aria-label="Position der Schrift"><i id="puck"></i></div>
         <div class="sliders" id="posSliders"></div>
@@ -402,7 +419,7 @@ MORPH</textarea>
         <p class="hint" style="margin:0" data-t>Du kannst die Schrift auch direkt in der Vorschau ziehen. Doppeltippen zentriert sie.</p>
       </section>
 
-      <section>
+      <section data-tab="music">
         <h2 class="h" data-t>Musik</h2>
         <div class="row-actions"><button class="btn" id="songBtn" type="button" data-t>Song laden</button></div>
         <input type="file" id="songFile" hidden>
@@ -419,13 +436,13 @@ MORPH</textarea>
         </div>
       </section>
 
-      <section>
+      <section data-tab="effect">
         <h2 class="h" data-t>Vorlage</h2>
         <p class="hint" style="margin:0" data-t>Tippe mehrere an, um sie zu mischen. Zersprengen und Punkte laufen nur allein.</p>
         <div class="fx" id="fxGrid" role="group" aria-label="Vorlage"></div>
       </section>
 
-      <section>
+      <section data-tab="effect">
         <h2 class="h" data-t>Regler</h2>
         <div class="chips" id="fxPick" hidden></div>
         <div class="dial" id="dial" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100"></div>
@@ -440,7 +457,27 @@ MORPH</textarea>
         <p class="hint fx-state" id="fxState" style="margin:0"></p>
       </section>
 
-      <section>
+      <section data-tab="bg" id="imgSec">
+        <h2 class="h" data-t>Bild</h2>
+        <div class="row-actions"><button class="btn" id="imgBtn" type="button" data-t>Bilder laden</button></div>
+        <input type="file" id="imgFile" accept="image/*" multiple hidden>
+        <p class="hint" style="margin:0" id="imgHint" data-t>Bis zu 9 Bilder. Sie bleiben nur in deinem Browser.</p>
+        <div class="thumbs" id="imgThumbs"></div>
+        <div class="stack" id="imgBody" hidden>
+          <label class="switch"><input type="checkbox" id="imgOn" checked><span data-t>Bild anzeigen</span></label>
+          <p class="sub" data-t>Bewegung</p>
+          <div class="chips" id="imgMode" role="group" aria-label="Bewegung"></div>
+          <div class="sliders" id="imgSliders"></div>
+          <div class="stack" id="imgChangeBox" hidden>
+            <p class="sub" data-t>Bildwechsel</p>
+            <div class="chips" id="imgChange" role="group" aria-label="Bildwechsel"></div>
+            <div class="sliders" id="imgSecs"></div>
+          </div>
+          <label class="switch"><input type="checkbox" id="imgTxt"><span data-t>Bild füllt die Schrift</span></label>
+        </div>
+      </section>
+
+      <section data-tab="bg">
         <h2 class="h" data-t>Hintergrund</h2>
         <div class="chips" id="bgChips" role="group" aria-label="Hintergrund-Animation"></div>
         <div class="stack" id="bgPumpBox" hidden>
@@ -463,7 +500,7 @@ MORPH</textarea>
         </div>
       </section>
 
-      <section>
+      <section data-tab="color">
         <h2 class="h" data-t>Farbe</h2>
         <p class="sub" data-t>Farbwelt</p>
         <div class="swatches" id="swatches" role="group" aria-label="Farbwelten"></div>
@@ -614,6 +651,7 @@ const state = {
   fx: 0, vals: defaults(), pal: 0, fmt: 0,
   col: { bg: '#0c0c0e', c1: '#efe9dc', c2: '#b7ab92', oc: '#b7ab92' },
   angle: 120, ow: 0, hollow: false, transp: false, key: null,
+  img: { list: [], on: true, mode: 0, vals: [.5, .5, .5, 1], change: 0, secs: 6, txt: false, cur: 0, a: 0, b: 0, mix: 0, mixStart: 0, mixDur: 350, lastBeat: 0, prevR: 0 },
   fxSel: [0, 0, 0, 1, 0, 0], shuffled: false, expRes: 2, palBg: 3, palTx: 3, bgsel: [0, 0, 0, 0, 0], bgedit: 0, bgp: [[], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1]], bga: '#b7ab92', bgb: '#efe9dc', layer: 0,
   song: null, songName: '', pulseNow: 1,
   music: { srcs: [1, 0, 0], pk: [.12, .12, .12], tgtFx: true, tgtBg: true, tgtPulse: true, pumpAmt: .5, sens: .6, smooth: .5, react: 0, peak: .12 },
@@ -625,6 +663,7 @@ let rec = null;
 const fxOff = () => !state.fxSel.some(Boolean);
 const pIdx = () => (state.fxSel[4] ? 4 : state.fxSel[5] ? 5 : -1);
 const bgAny = () => state.bgsel.some(Boolean);
+const bgActive = () => bgAny() || (state.img.on && state.img.list.length > 0);
 
 /* ---------- Elemente ---------- */
 const $ = id => document.getElementById(id);
@@ -762,6 +801,16 @@ const EN = {
  "Pump-Stärke": "Pump strength",
  "Lade unter »Musik« einen Song, dann pumpt der Hintergrund im Takt.": "Load a song under “Music” and the background pumps to the beat.",
  "Neu": "New",
+ "Bild": "Image", "Bilder laden": "Load images", "Mehr Bilder laden": "Load more images",
+ "Bis zu 9 Bilder. Sie bleiben nur in deinem Browser.": "Up to 9 images. They stay in your browser only.",
+ "Tippe ein Bild an, um es zu zeigen. Mit × entfernst du es.": "Tap an image to show it. Remove it with ×.",
+ "Bild entfernen": "Remove image",
+ "Mehr als 9 Bilder gehen nicht. Der Rest wurde weggelassen.": "Max 9 images. The rest was left out.",
+ "Ein Bild konnte nicht gelesen werden. Versuche JPG, PNG oder WEBP.": "Couldn’t read an image. Try JPG, PNG or WEBP.",
+ "Bild anzeigen": "Show image", "Bewegung": "Motion", "Bildwechsel": "Image change",
+ "Zoom & Drift": "Zoom & drift", "Kaleidoskop": "Kaleidoscope", "Spiegel": "Mirror", "Wellen": "Waves", "Kacheln": "Tiles",
+ "Ein Bild": "One image", "Beat": "Beat", "Sekunden pro Bild": "Seconds per image", "Bild füllt die Schrift": "Image fills the text",
+ "Bereiche": "Sections",
  "Alle": "All",
  "Auflösung": "Resolution",
  "Tippe mehrere an. Dann bekommt jede Zeile einen davon, im Wechsel.": "Tap several. Each line then gets one of them, mixed.",
@@ -796,6 +845,7 @@ void main(){ v_uv = a * .5 + .5; gl_Position = vec4(a, 0., 1.); }`;
 
 const FS = `precision highp float;
 uniform sampler2D u_tex; uniform vec2 u_res; uniform float u_time; uniform vec4 u_fxm; uniform vec4 u_pa[4];
+uniform sampler2D u_img0; uniform sampler2D u_img1; uniform float u_img; uniform float u_imode; uniform vec4 u_ipa; uniform float u_imix; uniform vec2 u_iia; uniform float u_imgtxt;
 uniform vec3 u_bg; uniform vec3 u_c1; uniform vec3 u_c2; uniform vec3 u_sc;
 uniform float u_ang; uniform float u_ow; uniform float u_hollow; uniform float u_transp; uniform float u_loop; uniform float u_solid;
 uniform float u_pulse; uniform vec3 u_kc; uniform vec2 u_cap;
@@ -941,6 +991,60 @@ vec4 bgSpheres(vec2 p, float t){
   return vec4(acc / max(aa, .001), clamp(aa * bgI(), 0., 1.));
 }
 
+/* Bild: zwei Bilder (für den Wechsel), eine von sechs Bewegungen */
+vec2 mirr(vec2 u){ return 1. - abs(1. - mod(u, 2.)); }
+vec2 rot2(vec2 p, float a){ float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
+vec3 imgPix(vec2 q){
+  float asp = u_res.x / u_res.y;
+  float cA = max(asp / u_iia.x, 1.);
+  vec3 a = texture2D(u_img0, mirr(q / (cA * vec2(u_iia.x, 1.)) + .5)).rgb;
+  if (u_imix < .002) return a;
+  float cB = max(asp / u_iia.y, 1.);
+  vec3 b = texture2D(u_img1, mirr(q / (cB * vec2(u_iia.y, 1.)) + .5)).rgb;
+  return mix(a, b, u_imix);
+}
+vec3 imgSplit(vec2 q, float ab){
+  if (ab < .0005) return imgPix(q);
+  return vec3(imgPix(q + vec2(ab, 0.)).r, imgPix(q).g, imgPix(q - vec2(ab, 0.)).b);
+}
+vec3 imgLayer(vec2 p, float t){
+  float sp = mix(.15, 1.6, u_ipa.x), st = u_ipa.y, cn = u_ipa.z;
+  float ph = t * sp;
+  vec2 q = p; float ab = 0.;
+  if (u_imode < .5) {            // Zoom & Drift: langsame Kamerafahrt
+    float z = 1.12 + st * .5 * (.5 + .5 * sin(ph * .35));
+    q = rot2(p, sin(ph * .13) * .12 * st) / z + vec2(sin(ph * .21), cos(ph * .17)) * .08 * (.3 + st);
+  } else if (u_imode < 1.5) {    // Kaleidoskop
+    float n = floor(mix(3., 12., cn) + .5);
+    float seg = 6.2831853 / n;
+    float a = atan(p.y, p.x) + ph * .25;
+    a = abs(mod(a, seg) - seg * .5);
+    q = length(p) * vec2(cos(a), sin(a)) * mix(.45, 1.3, st) + vec2(sin(ph * .3), cos(ph * .23)) * .12;
+  } else if (u_imode < 2.5) {    // Spiegel
+    vec2 f = abs(rot2(p, ph * .08 * (.2 + st * 2.)));
+    q = f * mix(.55, 1.6, cn) + vec2(sin(ph * .25), cos(ph * .2)) * .1;
+  } else if (u_imode < 3.5) {    // Wellen
+    float f = mix(3., 14., cn);
+    q = p / 1.1 + vec2(sin(p.y * f + ph * 2.), cos(p.x * f * .8 + ph * 1.7)) * st * .06;
+  } else if (u_imode < 4.5) {    // Glitch
+    float rows = mix(8., 60., cn);
+    float tt = floor(t * mix(2., 14., u_ipa.x));
+    float row = floor((p.y + .5) * rows);
+    float r = hash(vec2(row, tt)), r2 = hash(vec2(row * 1.7, tt + 13.));
+    float on = step(1. - st * .6, r);
+    q = p / 1.08; q.x += (r2 - .5) * st * .5 * on;
+    ab = st * .03 * (.2 + .8 * on);
+  } else {                       // Kacheln: das Bild wiederholt sich, jede Kachel mit eigenem Ausschnitt
+    float n = floor(mix(2., 8., cn) + .5);
+    vec2 g = p * n, id = floor(g);
+    vec2 f = fract(g) - .5;
+    vec2 h = hash2(id);
+    if (mod(id.x + id.y, 2.) > .5) f.x = -f.x;
+    q = f * mix(1., .55, st) + (h - .5) * st * .8 * (.5 + .5 * sin(ph + h.x * 6.2831853));
+  }
+  return imgSplit(q, ab);
+}
+
 void main(){
   vec2 uv = v_uv;
   float asp = u_res.x / u_res.y;
@@ -1026,10 +1130,14 @@ void main(){
   float mg = mask(suv);
   float mb = mask(suv - vec2(ab, 0.));
 
+  vec3 icol = vec3(0.);
+  if (u_img > .5) icol = imgLayer(p / u_bz, t);
+
   // Verlauf (Winkel wie in CSS: 90° = links nach rechts, 180° = oben nach unten)
   vec2 gd = vec2(sin(u_ang), -cos(u_ang));
   float ext = abs(gd.x) * asp + abs(gd.y);
   vec3 tc = mix(u_c1, u_c2, clamp(dot(p - u_off * k, gd) / ext + .5, 0., 1.));
+  tc = mix(tc, icol, u_imgtxt);
   vec3 tcc = mix(tc, u_kc, step(.5, 1. - texture2D(u_tex, suv - u_off).g));
 
   // Kontur aus 12 Messpunkten um den Rand
@@ -1050,6 +1158,7 @@ void main(){
   float fr = mr * keep, fg = mg * keep, fb = mb * keep;
   sA *= u_showtxt * capA;
   vec4 dst = u_transp > .5 ? vec4(0.) : vec4(u_bg, 1.);
+  if (u_showbg > .5 && u_img > .5) { float io = u_ipa.w; dst = vec4(icol * mix(1., .42, u_imgtxt) * io, io) + dst * (1. - io); }   // füllt das Bild die Schrift, wird der Hintergrund abgedunkelt
   if (u_showbg > .5) {
     if (u_bgm.x > .5) { g_bp = u_bps[0]; g_bq = u_bqs[0]; vec4 b = bgDots(p / u_bz, t); b.a *= u_bos[0]; dst = vec4(b.rgb * b.a, b.a) + dst * (1. - b.a); }
     if (u_bgm.y > .5) { g_bp = u_bps[1]; g_bq = u_bqs[1]; vec4 b = bgNet(p / u_bz, t); b.a *= u_bos[1]; dst = vec4(b.rgb * b.a, b.a) + dst * (1. - b.a); }
@@ -1084,7 +1193,7 @@ const loc = gl.getAttribLocation(prog, 'a');
 gl.enableVertexAttribArray(loc);
 gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
 const U = {};
-['u_tex', 'u_res', 'u_time', 'u_fxm', 'u_pa', 'u_bg', 'u_c1', 'u_c2', 'u_sc', 'u_ang', 'u_ow', 'u_hollow', 'u_transp', 'u_loop', 'u_solid', 'u_off', 'u_pulse', 'u_kc', 'u_cap', 'u_bz', 'u_bgm', 'u_bos', 'u_bps', 'u_bqs', 'u_ba', 'u_bb', 'u_showbg', 'u_showtxt'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
+['u_tex', 'u_res', 'u_time', 'u_fxm', 'u_pa', 'u_bg', 'u_c1', 'u_c2', 'u_sc', 'u_ang', 'u_ow', 'u_hollow', 'u_transp', 'u_loop', 'u_solid', 'u_off', 'u_pulse', 'u_kc', 'u_cap', 'u_bz', 'u_bgm', 'u_bos', 'u_bps', 'u_bqs', 'u_ba', 'u_bb', 'u_showbg', 'u_showtxt', 'u_img0', 'u_img1', 'u_img', 'u_imode', 'u_ipa', 'u_imix', 'u_iia', 'u_imgtxt'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
 const texture = gl.createTexture();
 gl.bindTexture(gl.TEXTURE_2D, texture);
 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -1092,6 +1201,15 @@ gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 gl.uniform1i(U.u_tex, 0);
+gl.uniform1i(U.u_img0, 1); gl.uniform1i(U.u_img1, 2);
+for (const unit of [1, 2]) {                    // leere Platzhalter, damit nie eine Einheit ohne Textur bleibt
+  gl.activeTexture(gl.TEXTURE0 + unit);
+  const dummy = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, dummy);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+}
+gl.activeTexture(gl.TEXTURE0);
 
 /* ---------- Text-Textur ---------- */
 const tc = document.createElement('canvas');
@@ -1318,6 +1436,17 @@ function render() {
     bqs.push(B[1], B[3]); bos.push(B[5]);
   }
   gl.uniform1f(U.u_bz, 1 + ((R > .001 && mu.tgtBg) ? R * mu.pumpAmt * .5 : 0));
+  const I = state.img, useImg = I.on && I.list.length > 0;
+  gl.uniform1f(U.u_img, useImg ? 1 : 0);
+  gl.uniform1f(U.u_imgtxt, useImg && I.txt ? 1 : 0);
+  if (useImg) {
+    const A = I.list[I.a] || I.list[0], B = I.list[I.b] || A;
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, A.tex);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, B.tex);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.uniform1f(U.u_imode, I.mode); gl.uniform4f(U.u_ipa, I.vals[0], I.vals[1], I.vals[2], I.vals[3]);
+    gl.uniform1f(U.u_imix, I.mix); gl.uniform2f(U.u_iia, A.ia, B.ia);
+  }
   gl.uniform4f(U.u_bgm, state.bgsel[1] ? 1 : 0, state.bgsel[2] ? 1 : 0, state.bgsel[3] ? 1 : 0, state.bgsel[4] ? 1 : 0);
   gl.uniform3fv(U.u_bps, bps); gl.uniform2fv(U.u_bqs, bqs); gl.uniform1fv(U.u_bos, bos);
   gl.uniform3fv(U.u_ba, hex(state.bga));
@@ -1339,7 +1468,7 @@ function frame(now) {
     $('prog').firstElementChild.style.setProperty('--w', Math.min(100, el / rec.secs * 100) + '%');
     if (el >= rec.secs && !rec.stopping) { rec.stopping = true; rec.r.stop(); }
   } else if (state.playing) { state.t += dt; dirty = true; }
-  updateReact(); capFrame();
+  updateReact(); capFrame(); imgFrame();
   if (!audio.paused) dirty = true;
   if (dirty) { render(); dirty = false; if (coverOn) drawCover(); }
   requestAnimationFrame(frame);
@@ -1642,7 +1771,7 @@ $('keyBtn').addEventListener('click', () => {
 
 /* ---------- Hintergrund-Animation ---------- */
 const BG_NAMES = ['Keiner', 'Punktfeld', 'Netz', 'Lichtbalken', 'Kugeln'];
-function syncBg() { const on = bgAny(); $('bgSliders').hidden = !on; $('bgColors').hidden = !on; $('bgEdit').hidden = !on; $('bgPumpBox').hidden = !on; $('bgPumpHint').hidden = !!state.song; }
+function syncBg() { const on = bgAny(); $('bgSliders').hidden = !on; $('bgColors').hidden = !on; $('bgEdit').hidden = !on; $('bgPumpBox').hidden = !bgActive(); $('bgPumpHint').hidden = !!state.song; }
 const BG_LABELS = [
   [],
   ['Tempo', 'Punktgröße', 'Dichte', 'Wellenstärke', 'Helligkeit', 'Deckkraft'],
@@ -1686,6 +1815,129 @@ function buildBg() {
 $('bgPump').addEventListener('change', e => { state.music.tgtBg = e.target.checked; buildMusic(); dirty = true; });
 $('cBa').addEventListener('input', e => { state.bga = e.target.value; state.palBg = -1; buildSwatches(); dirty = true; });
 $('cBb').addEventListener('input', e => { state.bgb = e.target.value; state.palBg = -1; buildSwatches(); dirty = true; });
+
+/* ---------- Bilder ---------- */
+const IMG_MAX = 9, IMG_PX = 1920;
+const IMG_MODES = ['Zoom & Drift', 'Kaleidoskop', 'Spiegel', 'Wellen', 'Glitch', 'Kacheln'];
+const IMG_CHANGE = ['Ein Bild', 'Zeit', 'Beat', 'Zeile'];
+let imgFiles = [];
+async function makeImage(file) {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, IMG_PX / Math.max(bmp.width, bmp.height));
+  const w = Math.max(1, Math.round(bmp.width * k)), h = Math.max(1, Math.round(bmp.height * k));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  c.getContext('2d').drawImage(bmp, 0, 0, w, h);
+  const th = document.createElement('canvas'), tk = 96 / Math.max(w, h);
+  th.width = Math.max(1, Math.round(w * tk)); th.height = Math.max(1, Math.round(h * tk));
+  th.getContext('2d').drawImage(bmp, 0, 0, th.width, th.height);
+  if (bmp.close) bmp.close();
+  const tex = gl.createTexture();
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+  gl.activeTexture(gl.TEXTURE0);
+  return { tex, ia: w / h, name: file.name, thumb: th.toDataURL('image/jpeg', .72) };
+}
+const saveImgs = () => kvSet('imgs', imgFiles.map(f => ({ name: f.name, type: f.type, blob: f })));
+async function addImages(files, persist = true) {
+  const I = state.img, hint = $('imgHint');
+  const room = IMG_MAX - I.list.length;
+  let failed = 0;
+  for (const f of [...files].slice(0, room)) {
+    try { I.list.push(await makeImage(f)); imgFiles.push(f); } catch (e) { failed++; }
+  }
+  if (files.length > room) hint.textContent = tr('Mehr als 9 Bilder gehen nicht. Der Rest wurde weggelassen.');
+  else if (failed) hint.textContent = tr('Ein Bild konnte nicht gelesen werden. Versuche JPG, PNG oder WEBP.');
+  I.on = true;
+  if (persist) saveImgs();
+  buildImg(); dirty = true;
+}
+function removeImage(i) {
+  const I = state.img;
+  gl.deleteTexture(I.list[i].tex);
+  I.list.splice(i, 1); imgFiles.splice(i, 1);
+  I.cur = Math.min(I.cur, Math.max(0, I.list.length - 1)); I.a = I.b = I.cur; I.mix = 0;
+  saveImgs(); buildImg(); dirty = true;
+}
+/* Welches Bild gerade gezeigt wird: stehend, nach Zeit, auf den Beat oder pro Lyrics-Zeile */
+function imgFrame() {
+  const I = state.img, n = I.list.length;
+  if (!n) return;
+  const now = performance.now(), R = state.song ? state.music.react : 0, wrap = i => ((i % n) + n) % n;
+  if (I.change === 0 || n === 1) { I.a = I.b = wrap(I.cur); I.mix = 0; return; }
+  if (I.change === 1) {
+    const T = state.song ? audio.currentTime : state.t, seg = Math.floor(T / I.secs), ph = T / I.secs - seg;
+    I.a = wrap(seg); I.b = wrap(seg + 1); I.mix = smooth(.82, 1, ph); return;
+  }
+  if (I.change === 2) {
+    if (R > .6 && I.prevR <= .6 && now - I.lastBeat > 350) { I.lastBeat = now; I.a = I.b; I.b = wrap(I.b + 1); I.mixStart = now; I.mixDur = 120; I.mix = 0; }
+    I.prevR = R;
+  } else {
+    const t = state.lyr.on && state.lyr.items.length ? wrap(state.lyr.idx) : 0;
+    if (t !== I.b) { I.a = I.b; I.b = t; I.mixStart = now; I.mixDur = 350; I.mix = 0; }
+  }
+  if (I.mixStart) {
+    I.mix = Math.min(1, (now - I.mixStart) / I.mixDur);
+    if (I.mix >= 1) { I.a = I.b; I.mix = 0; I.mixStart = 0; }
+    dirty = true;
+  }
+}
+function buildImg() {
+  const I = state.img, n = I.list.length;
+  $('imgBtn').textContent = tr(n ? 'Mehr Bilder laden' : 'Bilder laden');
+  $('imgBtn').disabled = n >= IMG_MAX;
+  if (!n) $('imgHint').textContent = tr('Bis zu 9 Bilder. Sie bleiben nur in deinem Browser.');
+  else if (/^Bis zu|^Up to/.test($('imgHint').textContent)) $('imgHint').textContent = n + ' / ' + IMG_MAX + ' · ' + tr('Tippe ein Bild an, um es zu zeigen. Mit × entfernst du es.');
+  const th = $('imgThumbs'); th.replaceChildren();
+  I.list.forEach((it, i) => {
+    const d = document.createElement('div'); d.className = 'thumb';
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'pick'; b.title = it.name;
+    b.setAttribute('aria-pressed', I.change === 0 && i === I.cur);
+    const im = document.createElement('img'); im.src = it.thumb; im.alt = it.name; b.append(im);
+    b.addEventListener('click', () => { I.cur = i; I.change = 0; buildImg(); dirty = true; });
+    const x = document.createElement('button'); x.type = 'button'; x.className = 'del'; x.textContent = '×';
+    x.title = tr('Bild entfernen'); x.setAttribute('aria-label', tr('Bild entfernen'));
+    x.addEventListener('click', () => removeImage(i));
+    d.append(b, x); th.append(d);
+  });
+  $('imgBody').hidden = !n;
+  $('imgOn').checked = I.on; $('imgTxt').checked = I.txt;
+  buildChips($('imgMode'), IMG_MODES.map(l => ({ label: tr(l) })), () => I.mode, i => { I.mode = i; buildImg(); dirty = true; });
+  const L = [['Tempo', 0], ['Stärke', 1], ['Anzahl', 2], ['Deckkraft', 3]].filter(([, k]) => k !== 2 || I.mode > 0);
+  $('imgSliders').replaceChildren(...L.map(([label, k]) => slider({ id: 'img' + k, label: tr(label), min: 0, max: 1, step: .001, value: I.vals[k], fmt: fmtPct, onInput: v => { I.vals[k] = v; } })));
+  $('imgChangeBox').hidden = n < 2;
+  if (n > 1) {
+    buildChips($('imgChange'), IMG_CHANGE.map(l => ({ label: tr(l) })), () => I.change, i => { I.change = i; I.mix = 0; I.mixStart = 0; I.a = I.b = I.cur; buildImg(); dirty = true; });
+    $('imgSecs').replaceChildren(...(I.change === 1 ? [slider({ id: 's-isecs', label: tr('Sekunden pro Bild'), min: 2, max: 20, step: .5, value: I.secs, fmt: v => v.toFixed(1) + ' s', onInput: v => { I.secs = v; } })] : []));
+  } else $('imgSecs').replaceChildren();
+  syncBg();
+}
+$('imgBtn').addEventListener('click', () => $('imgFile').click());
+$('imgFile').addEventListener('change', e => { const f = [...(e.target.files || [])]; e.target.value = ''; if (f.length) addImages(f); });
+$('imgOn').addEventListener('change', e => { state.img.on = e.target.checked; syncBg(); dirty = true; });
+$('imgTxt').addEventListener('change', e => { state.img.txt = e.target.checked; dirty = true; });
+
+/* ---------- Reiter ---------- */
+const TABS = [['text', 'Text'], ['effect', 'Effekt'], ['bg', 'Hintergrund'], ['color', 'Farbe'], ['music', 'Musik']];
+let tabNow = 'text';
+try { const t = localStorage.getItem('xm-tab'); if (TABS.some(x => x[0] === t)) tabNow = t; } catch (e) { /* ohne Speicher */ }
+function buildTabs() {
+  const box = $('tabs'); box.replaceChildren();
+  TABS.forEach(([id, label]) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = tr(label);
+    b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', id === tabNow); b.setAttribute('aria-pressed', id === tabNow);
+    b.addEventListener('click', () => setTab(id));
+    box.append(b);
+  });
+  document.querySelectorAll('.panel > section[data-tab]').forEach(sec => { sec.hidden = sec.dataset.tab !== tabNow; });
+}
+function setTab(id) {
+  tabNow = id;
+  try { localStorage.setItem('xm-tab', id); } catch (e) { /* ohne Speicher */ }
+  buildTabs(); document.querySelector('.panel').scrollTop = 0;
+}
 
 /* ---------- Export ---------- */
 const dlg = $('saveDlg'), res = $('expResult');
@@ -1737,7 +1989,7 @@ function stopRec(cancel) {
 function startRec() {
   const msg = $('expMsg');
   if (rec) { stopRec(true); return; }
-  if (state.layer === 2 && !bgAny()) { msg.textContent = tr('Wähle zuerst unter »Hintergrund« eine Animation.'); return; }
+  if (state.layer === 2 && !bgActive()) { msg.textContent = tr('Wähle zuerst unter »Hintergrund« eine Animation.'); return; }
   if (state.lyr.on && state.lyr.items.length && state.song && songFileObj && !state.lyr.times && !state.syncDone && !syncing) {
     msg.textContent = tr('Auto-Sync läuft …');
     runAutoSync().then(ok => { if (ok) startRec(); else msg.textContent = $('lySyncMsg').textContent; });
@@ -1791,7 +2043,7 @@ function buildLayerChips() {
 function refreshExport() {
   let t = tr('Grundfarbe') + ': ' + (state.transp ? 'transparent' : state.col.bg.toUpperCase());
   if (state.transp && mode === 1) t += tr('. Transparentes Video gibt es nur als WebM in Chrome. Sonst hilft »Key-Grün als Hintergrund«.');
-  if (state.layer === 2 && !bgAny()) t += tr('. Wähle zuerst unter »Hintergrund« eine Animation.');
+  if (state.layer === 2 && !bgActive()) t += tr('. Wähle zuerst unter »Hintergrund« eine Animation.');
   if (mode === 1) { const [w, h] = expSize(); t += ' · ' + w + ' × ' + h; }
   if (state.song && mode === 1) t += ' · ' + tr('Aufnahme = Songlänge') + ' (' + fmtTime(state.song.dur) + ')';
   $('expInfo').textContent = t;
@@ -2508,6 +2760,7 @@ function snapshot() {
   SAVE_KEYS.forEach(k => { o[k] = state[k]; });
   o.music = {}; SAVE_MUSIC.forEach(k => { o.music[k] = state.music[k]; });
   o.lyr = {}; SAVE_LYR.forEach(k => { o.lyr[k] = state.lyr[k]; });
+  o.img = { on: state.img.on, mode: state.img.mode, vals: state.img.vals, change: state.img.change, secs: state.img.secs, txt: state.img.txt, cur: state.img.cur };
   o.v = 2;
   return JSON.parse(JSON.stringify(o));
 }
@@ -2536,6 +2789,14 @@ function applySnap(sn) {
   ['pumpAmt', 'sens', 'smooth'].forEach(k => { if (typeof m[k] === 'number' && isFinite(m[k])) state.music[k] = m[k]; });
   ['tgtFx', 'tgtBg', 'tgtPulse'].forEach(k => { if (typeof m[k] === 'boolean') state.music[k] = m[k]; });
   if (sn.v !== 2) state.music.tgtBg = true;      // ältere Speicherstände: Beat-Pumpen einmal einschalten
+  const im = sn.img || {};
+  if (typeof im.on === 'boolean') state.img.on = im.on;
+  if (typeof im.txt === 'boolean') state.img.txt = im.txt;
+  if (typeof im.mode === 'number' && im.mode >= 0 && im.mode < IMG_MODES.length) state.img.mode = im.mode | 0;
+  if (typeof im.change === 'number' && im.change >= 0 && im.change < IMG_CHANGE.length) state.img.change = im.change | 0;
+  if (typeof im.secs === 'number' && im.secs >= 2 && im.secs <= 20) state.img.secs = im.secs;
+  if (typeof im.cur === 'number' && im.cur >= 0 && im.cur < IMG_MAX) state.img.cur = im.cur | 0;
+  if (isNums(im.vals, 4)) state.img.vals = im.vals.map(v => Math.min(1, Math.max(0, v)));
   const l = sn.lyr || {};
   if (typeof l.on === 'boolean') state.lyr.on = l.on;
   if (typeof l.text === 'string') state.lyr.text = l.text.slice(0, 8000);
@@ -2544,10 +2805,11 @@ function applySnap(sn) {
   ['per', 'S', 'E', 'lat'].forEach(k => { if (typeof l[k] === 'number' && isFinite(l[k])) state.lyr[k] = l[k]; });
   if (isHex(l.kc)) state.lyr.kc = l.kc;
   state.key = null; state.shuffled = false;
+  state.img.cur = Math.min(state.img.cur, Math.max(0, state.img.list.length - 1));
   /* Oberfläche an den Zustand angleichen */
   $('text').value = state.text; $('lyText').value = state.lyr.text; $('lyOn').checked = state.lyr.on; $('lyBody').hidden = !state.lyr.on;
   buildFontChips(); syncFormatChips(); setFormat(state.fmt); buildRes();
-  buildTypeSliders(); buildPos(); buildFxGrid(); buildSliders(); buildSwatches(); buildColorSliders(); buildBg(); buildMusic(); buildLyrics();
+  buildTypeSliders(); buildPos(); buildFxGrid(); buildSliders(); buildSwatches(); buildColorSliders(); buildBg(); buildImg(); buildTabs(); buildMusic(); buildLyrics();
   applyColors(); syncPlay(); syncKeyBtn(); updateLyrics();
   document.fonts.load(`${FONTS[state.font].w} 48px ${FONTS[state.font].fam}`, state.text).then(drawText).catch(() => {});
   dirty = true;
@@ -2586,7 +2848,7 @@ $('newBtn').addEventListener('click', async () => {
     localStorage.removeItem(SAVE_KEY);
     Object.keys(localStorage).filter(k => k.startsWith('xm-times:')).forEach(k => localStorage.removeItem(k));
   } catch (e) { /* egal */ }
-  await kvDel('song');
+  await kvDel('song'); await kvDel('imgs');
   location.reload();
 });
 
@@ -2616,13 +2878,13 @@ function setLang(l) {
   try { localStorage.setItem('xm-lang', l); } catch (e) { /* ohne Speicher */ }
   if (dlg.open) dlg.close();
   applyStatic();
-  buildTypeSliders(); buildPos(); buildFxGrid(); buildSliders(); buildSwatches(); buildColorSliders(); buildBg(); buildDur(); buildRes(); buildMusic(); buildLyrics(); syncPlay(); syncKeyBtn();
+  buildTypeSliders(); buildPos(); buildFxGrid(); buildSliders(); buildSwatches(); buildColorSliders(); buildBg(); buildImg(); buildTabs(); buildDur(); buildRes(); buildMusic(); buildLyrics(); syncPlay(); syncKeyBtn();
   if (state.song) $('songBtn').textContent = tr('Anderen Song laden');
   $('lyInfo').textContent = lyInfoText();
 }
 document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => setLang(b.dataset.lang)));
 applyStatic();
-buildTypeSliders(); buildPos(); buildFxGrid(); buildSliders(); buildSwatches(); buildColorSliders(); buildBg(); $('lyText').value = state.lyr.text; buildMusic(); buildLyrics(); applyColors(); syncPlay(); syncKeyBtn();
+buildTypeSliders(); buildPos(); buildFxGrid(); buildSliders(); buildSwatches(); buildColorSliders(); buildBg(); buildImg(); buildTabs(); $('lyText').value = state.lyr.text; buildMusic(); buildLyrics(); applyColors(); syncPlay(); syncKeyBtn();
 setFormat(0);
 document.fonts.load(`${FONTS[0].w} 48px ${FONTS[0].fam}`, state.text)
   .then(() => document.fonts.ready).then(drawText).catch(() => {});
@@ -2631,6 +2893,7 @@ const savedState = loadSaved();
 if (savedState) applySnap(savedState);
 coverSnap = savedState ? snapshot() : null;      // ohne Speicherstand bleibt der Look der Startseite als Ausgangspunkt
 setupCover();
+if (savedState) kvGet('imgs').then(a => { if (Array.isArray(a) && a.length) addImages(a.filter(v => v && v.blob).map(v => new File([v.blob], v.name || 'bild', { type: v.type || '' })), false); });
 if (savedState) kvGet('song').then(v => { if (v && v.blob) loadSongFile(new File([v.blob], v.name || 'song', { type: v.type || '' })); });
 $('enterBtn').focus();
 requestAnimationFrame(frame);
