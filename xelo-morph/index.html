@@ -378,6 +378,16 @@ MORPH</textarea>
         <div class="sliders" id="typeSliders"></div>
       </section>
 
+      <section data-tab="text" id="boxSec">
+        <h2 class="h" data-t>Textfeld</h2>
+        <label class="switch"><input type="checkbox" id="boxOn"><span data-t>Feld hinter der Schrift</span></label>
+        <div class="stack" id="boxBody" hidden>
+          <div class="chips" id="boxMode" role="group" aria-label="Feldform"></div>
+          <div class="cf"><label for="boxC" data-t>Feldfarbe</label><div class="cf-ctl"><input type="color" id="boxC"></div></div>
+          <div class="sliders" id="boxSliders"></div>
+        </div>
+      </section>
+
       <section data-tab="text">
         <h2 class="h">Lyrics</h2>
         <label class="switch"><input type="checkbox" id="lyOn"><span data-t>Lyrics-Modus</span></label>
@@ -387,6 +397,10 @@ MORPH</textarea>
           <p class="hint" style="margin:0" id="lyTapMsg"></p>
           <p class="sub" data-t>Einlauf</p>
           <div class="chips" id="lyStyle" role="group" aria-label="Einlauf"></div>
+          <div class="stack" id="lyDirBox" hidden>
+            <p class="sub" data-t>Richtung</p>
+            <div class="chips" id="lyDir" role="group" aria-label="Richtung"></div>
+          </div>
           <p class="hint" style="margin:0" data-t>Tippe mehrere an. Dann bekommt jede Zeile einen davon, im Wechsel.</p>
           <div class="sliders" id="lySliders"></div>
           <div id="lyTiming" class="stack" hidden>
@@ -662,8 +676,9 @@ const state = {
   fxSel: [0, 0, 0, 1, 0, 0], shuffled: false, expRes: 2, palBg: 3, palTx: 3, bgsel: [0, 0, 0, 0, 0], bgedit: 0, bgp: [[], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1]], bga: '#b7ab92', bgb: '#efe9dc', layer: 0,
   song: null, songName: '', pulseNow: 1,
   music: { srcs: [1, 0, 0], pk: [.12, .12, .12], tgtFx: true, tgtBg: true, tgtPulse: true, pumpAmt: .5, sens: .6, smooth: .5, react: 0, peak: .12 },
-  lyr: { on: false, text: 'Tonight we *rise*\nThe lights go down\nFeel the *beat*, feel the fire\nDance until the morning light', items: [], idx: 0, styles: [1, 1, 1, 1, 1], per: 3.5, mode: 0, times: null, timesN: 0, S: 0, E: 0, lat: .25, tl: [], kc: '#ff6a1a' },
-  cap: { on: false, tr: 0, style: 0, hide: false },
+  lyr: { on: false, text: 'Tonight we *rise*\nThe lights go down\nFeel the *beat*, feel the fire\nDance until the morning light', items: [], idx: 0, styles: [1, 1, 1, 1, 1, 1, 1], dir: 0, per: 3.5, mode: 0, times: null, timesN: 0, S: 0, E: 0, lat: .25, tl: [], kc: '#ff6a1a' },
+  cap: { on: false, tr: 0, style: 0, hide: false, out: 0, dx: 1, dy: 0 },
+  box: { on: false, mode: 0, color: '#000000', a: .6, pad: .3, rad: .6 },
   playing: !reduced, t: 0,
 };
 let rec = null;
@@ -808,6 +823,10 @@ const EN = {
  "Pump-Stärke": "Pump strength",
  "Lade unter »Musik« einen Song, dann pumpt der Hintergrund im Takt.": "Load a song under “Music” and the background pumps to the beat.",
  "Neu": "New",
+ "Ruhig": "Calm", "Wischen": "Wipe", "Gleiten": "Glide", "Richtung": "Direction",
+ "→ Rechts": "→ Right", "← Links": "← Left", "↑ Oben": "↑ Up", "↓ Unten": "↓ Down", "⇄ Abwechselnd": "⇄ Alternating",
+ "Textfeld": "Text box", "Feld hinter der Schrift": "Box behind the text", "Ein Block": "One block", "Feldfarbe": "Box color",
+ "Feldform": "Box shape", "Abstand": "Padding", "Ecken": "Corners",
  "Bild": "Image", "Bilder laden": "Load images", "Mehr Bilder laden": "Load more images",
  "Bis zu 9 Bilder. Sie bleiben nur in deinem Browser.": "Up to 9 images. They stay in your browser only.",
  "Tippe ein Bild an, um es zu zeigen. Mit × entfernst du es.": "Tap an image to show it. Remove it with ×.",
@@ -859,7 +878,8 @@ uniform sampler2D u_tex; uniform vec2 u_res; uniform float u_time; uniform vec4 
 uniform sampler2D u_img0; uniform sampler2D u_img1; uniform float u_img; uniform float u_imode; uniform vec4 u_ipa; uniform float u_imix; uniform vec2 u_iia; uniform float u_imgtxt;
 uniform vec3 u_bg; uniform vec3 u_c1; uniform vec3 u_c2; uniform vec3 u_sc;
 uniform float u_ang; uniform float u_ow; uniform float u_hollow; uniform float u_transp; uniform float u_loop; uniform float u_solid;
-uniform float u_pulse; uniform vec3 u_kc; uniform vec2 u_cap;
+uniform float u_pulse; uniform vec3 u_kc; uniform vec2 u_cap; uniform vec3 u_cap2;
+uniform sampler2D u_box; uniform float u_boxon; uniform vec3 u_boxc; uniform float u_boxa;
 uniform vec2 u_off; uniform float u_bz; uniform vec4 u_bgm; uniform float u_bos[4]; uniform vec3 u_bps[4]; uniform vec2 u_bqs[4]; uniform vec3 u_ba; uniform vec3 u_bb; uniform float u_showbg; uniform float u_showtxt;
 varying vec2 v_uv;
 vec3 g_bp; vec2 g_bq;
@@ -870,6 +890,11 @@ float noise(vec2 p){
   return mix(mix(hash(i), hash(i + vec2(1., 0.)), u.x), mix(hash(i + vec2(0., 1.)), hash(i + vec2(1., 1.)), u.x), u.y);
 }
 float fbm(vec2 p){ float a = .5, s = 0.; for (int i = 0; i < 4; i++){ s += a * noise(p); p *= 2.03; a *= .5; } return s; }
+float boxMask(vec2 uv){
+  uv -= u_off;
+  if (uv.x < 0. || uv.x > 1. || uv.y < 0. || uv.y > 1.) return 0.;
+  return texture2D(u_box, uv).a;
+}
 float mask(vec2 uv){
   uv -= u_off;
   if (uv.x < 0. || uv.x > 1. || uv.y < 0. || uv.y > 1.) return 0.;
@@ -1132,11 +1157,23 @@ void main(){
     } else if (u_cap.y < 1.5) {
       suv.y += sin((uv.x + t * .4) * 16.) * .14 * trn;
       capA = 1. - smoothstep(.55, 1., trn);
-    } else {
+    } else if (u_cap.y < 2.5) {
       suv = (suv - .5 - u_off) / (1. - .12 * trn) + .5 + u_off;
       capA = 1. - trn;
+    } else if (u_cap.y < 5.5) {          // Wischen: weiche Kante läuft in Richtung dm über das Bild (rein und wieder raus)
+      vec2 dm = u_cap2.yz;
+      float pr = dot(uv - .5, dm) * 1.25;
+      float w = .16, half_ = .65;
+      if (u_cap2.x < .5) { float e = -half_ - w + (1. - trn) * (2. * half_ + 2. * w); capA = 1. - smoothstep(e - w, e, pr); }
+      else { float e = -half_ - w + trn * (2. * half_ + 2. * w); capA = smoothstep(e, e + w, pr); }
+    } else {                              // Gleiten: Schrift schiebt sich in Richtung dm herein und wieder hinaus, mit Überblendung
+      vec2 dm = u_cap2.yz;
+      float e = trn * trn;
+      suv -= (u_cap2.x < .5 ? -1. : 1.) * dm * .22 * e;
+      capA = 1. - smoothstep(0., 1., trn);
     }
   }
+  float bm = u_boxon > .5 ? boxMask(suv) : 0.;
   float mr = mask(suv + vec2(ab, 0.));
   float mg = mask(suv);
   float mb = mask(suv - vec2(ab, 0.));
@@ -1176,6 +1213,7 @@ void main(){
     if (u_bgm.z > .5) { g_bp = u_bps[2]; g_bq = u_bqs[2]; vec4 b = bgBars(p / u_bz, t); b.a *= u_bos[2]; dst = vec4(b.rgb * b.a, b.a) + dst * (1. - b.a); }
     if (u_bgm.w > .5) { g_bp = u_bps[3]; g_bq = u_bqs[3]; vec4 b = bgSpheres(p / u_bz, t); b.a *= u_bos[3]; dst = vec4(b.rgb * b.a, b.a) + dst * (1. - b.a); }
   }
+  if (u_boxon > .5) { float ba = bm * u_boxa * capA * u_showtxt * u_solid; dst = vec4(u_boxc * ba, ba) + dst * (1. - ba); }
   dst.rgb = tcc * vec3(fr, fg, fb) + dst.rgb * (1. - vec3(fr, fg, fb));
   float fa = max(fr, max(fg, fb));
   dst.a = fa + dst.a * (1. - fa);
@@ -1204,7 +1242,7 @@ const loc = gl.getAttribLocation(prog, 'a');
 gl.enableVertexAttribArray(loc);
 gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
 const U = {};
-['u_tex', 'u_res', 'u_time', 'u_fxm', 'u_pa', 'u_bg', 'u_c1', 'u_c2', 'u_sc', 'u_ang', 'u_ow', 'u_hollow', 'u_transp', 'u_loop', 'u_solid', 'u_off', 'u_pulse', 'u_kc', 'u_cap', 'u_bz', 'u_bgm', 'u_bos', 'u_bps', 'u_bqs', 'u_ba', 'u_bb', 'u_showbg', 'u_showtxt', 'u_img0', 'u_img1', 'u_img', 'u_imode', 'u_ipa', 'u_imix', 'u_iia', 'u_imgtxt'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
+['u_tex', 'u_res', 'u_time', 'u_fxm', 'u_pa', 'u_bg', 'u_c1', 'u_c2', 'u_sc', 'u_ang', 'u_ow', 'u_hollow', 'u_transp', 'u_loop', 'u_solid', 'u_off', 'u_pulse', 'u_kc', 'u_cap', 'u_bz', 'u_bgm', 'u_bos', 'u_bps', 'u_bqs', 'u_ba', 'u_bb', 'u_showbg', 'u_showtxt', 'u_img0', 'u_img1', 'u_img', 'u_imode', 'u_ipa', 'u_imix', 'u_iia', 'u_imgtxt', 'u_cap2', 'u_box', 'u_boxon', 'u_boxc', 'u_boxa'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
 const texture = gl.createTexture();
 gl.bindTexture(gl.TEXTURE_2D, texture);
 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -1220,11 +1258,18 @@ for (const unit of [1, 2]) {                    // leere Platzhalter, damit nie 
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 }
+const boxTex = gl.createTexture();
+gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, boxTex);
+gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]));
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+gl.uniform1i(U.u_box, 3);
 gl.activeTexture(gl.TEXTURE0);
 
 /* ---------- Text-Textur ---------- */
 const tc = document.createElement('canvas');
 const tx = tc.getContext('2d', { willReadFrequently: true });
+const bc = document.createElement('canvas'), bx = bc.getContext('2d');
 const HAS_LS = 'letterSpacing' in tx;
 const TS = Math.min(1.5, gl.getParameter(gl.MAX_TEXTURE_SIZE) / 2000);
 let dirty = true;
@@ -1250,7 +1295,8 @@ function drawText() {
   const widths = lines.map(l => measure(l.replace(/\*/g, ''), tr));
   const maxW = Math.max(1, ...widths);
   const blockH = capH + (lines.length - 1) * pitch;
-  const k = Math.min(W * .86 / maxW, H * .78 / blockH) * state.size;
+  const bo = state.box.on ? state.box.pad : 0;                   // mit Textfeld bleibt Platz für den Rand
+  const k = Math.min(W * .86 / (maxW + bo * capH * 2.6), H * .78 / (blockH + bo * capH * 1.7 + (bo ? capH * .28 : 0))) * state.size;
   tx.font = `${f.w} ${ref * k}px ${f.fam}`;
   lines.forEach((line, i) => {
     const x0 = (W - widths[i] * k) / 2;
@@ -1268,6 +1314,29 @@ function drawText() {
       }
     });
   });
+  const B = state.box;
+  if (B.on) {                                       // Feld hinter der Schrift, wie bei Untertiteln: eine Form pro Zeile oder ein Block
+    bc.width = W; bc.height = H; bx.clearRect(0, 0, W, H); bx.fillStyle = '#fff';
+    const c = capH * k, padX = B.pad * c * 1.3, padY = B.pad * c * .85, lineH = c * 1.28 + 2 * padY;
+    const rects = lines.map((l, i) => ({ x: (W - widths[i] * k) / 2, top: H / 2 - blockH * k / 2 + i * pitch * k, w: widths[i] * k })).filter(r => r.w > 0);
+    const rr = (x, y, w, h) => {
+      const r = Math.max(0, Math.min(B.rad * h / 2, w / 2, h / 2));
+      bx.beginPath(); bx.moveTo(x + r, y);
+      bx.arcTo(x + w, y, x + w, y + h, r); bx.arcTo(x + w, y + h, x, y + h, r); bx.arcTo(x, y + h, x, y, r); bx.arcTo(x, y, x + w, y, r);
+      bx.closePath(); bx.fill();
+    };
+    if (rects.length) {
+      if (B.mode === 1) {
+        const x0 = Math.min(...rects.map(r => r.x)) - padX, x1 = Math.max(...rects.map(r => r.x + r.w)) + padX;
+        const y0 = rects[0].top - padY, y1 = rects[rects.length - 1].top + c * 1.28 + padY;
+        rr(x0, y0, x1 - x0, y1 - y0);
+      } else rects.forEach(r => rr(r.x - padX, r.top - padY, r.w + 2 * padX, lineH));
+    }
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, boxTex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bc);
+    gl.activeTexture(gl.TEXTURE0);
+  }
   gl.bindTexture(gl.TEXTURE_2D, texture);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, tc);
@@ -1431,13 +1500,16 @@ function render() {
   gl.uniform1f(U.u_hollow, state.hollow ? 1 : 0);
   gl.uniform1f(U.u_transp, state.transp ? 1 : 0);
   let pk = -1, e = 0, pv = v;
-  if (cp.on && cp.style >= 3) { pk = cp.style === 3 ? 0 : 1; e = pk === 0 ? cp.tr : 1 - cp.tr; pv = pk === 0 ? [.5, .35, .5, .35] : [.85, .4, .5, .5]; }
+  if (cp.on && (cp.style === 3 || cp.style === 4)) { pk = cp.style === 3 ? 0 : 1; e = pk === 0 ? cp.tr : 1 - cp.tr; pv = pk === 0 ? [.5, .35, .5, .35] : [.85, .4, .5, .5]; }
   else if (pi >= 0) { pk = pi === 4 ? 0 : 1; e = (pk === 0 && R > .001 && mu.tgtFx) ? Math.min(1, R * 1.25) : particleE(); }
   const pfx = pk >= 0;
   state.pulseNow = 1 + (R > .001 && mu.tgtPulse ? R * .1 : 0);
   gl.uniform1f(U.u_pulse, state.pulseNow);
   gl.uniform3fv(U.u_kc, hex(state.lyr.kc));
-  gl.uniform2f(U.u_cap, cp.on && cp.style < 3 ? cp.tr : 0, cp.on && cp.style < 3 ? cp.style : -1);
+  const shaderCap = cp.on && (cp.style < 3 || cp.style >= 5);
+  gl.uniform2f(U.u_cap, shaderCap ? cp.tr : 0, shaderCap ? cp.style : -1);
+  gl.uniform3f(U.u_cap2, cp.out, cp.dx, cp.dy);
+  gl.uniform1f(U.u_boxon, state.box.on ? 1 : 0); gl.uniform3fv(U.u_boxc, hex(state.box.color)); gl.uniform1f(U.u_boxa, state.box.a);
   gl.uniform1f(U.u_loop, rec && rec.loop ? rec.secs : 0);
   gl.uniform2f(U.u_off, state.ox, -state.oy);
   const bps = [], bqs = [], bos = [];
@@ -1826,6 +1898,19 @@ function buildBg() {
 $('bgPump').addEventListener('change', e => { state.music.tgtBg = e.target.checked; buildMusic(); dirty = true; });
 $('cBa').addEventListener('input', e => { state.bga = e.target.value; state.palBg = -1; buildSwatches(); dirty = true; });
 $('cBb').addEventListener('input', e => { state.bgb = e.target.value; state.palBg = -1; buildSwatches(); dirty = true; });
+
+/* ---------- Textfeld ---------- */
+function buildBox() {
+  const B = state.box;
+  $('boxOn').checked = B.on; $('boxBody').hidden = !B.on; $('boxC').value = B.color;
+  buildChips($('boxMode'), [{ label: tr('Pro Zeile') }, { label: tr('Ein Block') }], () => B.mode, i => { B.mode = i; drawText(); });
+  $('boxSliders').replaceChildren(
+    slider({ id: 's-ba', label: tr('Deckkraft'), min: 0, max: 1, step: .01, value: B.a, fmt: fmtPct, onInput: v => { B.a = v; } }),
+    slider({ id: 's-bp', label: tr('Abstand'), min: 0, max: 1, step: .01, value: B.pad, fmt: fmtPct, onInput: v => { B.pad = v; drawText(); } }),
+    slider({ id: 's-br', label: tr('Ecken'), min: 0, max: 1, step: .01, value: B.rad, fmt: fmtPct, onInput: v => { B.rad = v; drawText(); } }));
+}
+$('boxOn').addEventListener('change', e => { state.box.on = e.target.checked; $('boxBody').hidden = !state.box.on; drawText(); });
+$('boxC').addEventListener('input', e => { state.box.color = e.target.value; dirty = true; });
 
 /* ---------- Bilder ---------- */
 const IMG_MAX = 9, IMG_PX = 1920;
@@ -2380,11 +2465,15 @@ function capFrame() {
   }
   if (i !== L.idx) { L.idx = i; drawText(); }
   const dur = Math.max(.3, e0 - s0), loc = Math.max(0, T - s0);
-  const inT = Math.min(.5, dur * .25), outT = Math.min(.45, dur * .22);
-  cp.tr = hide ? 1 : loc < inT ? 1 - smooth(0, 1, loc / inT) : loc > dur - outT ? smooth(0, 1, (loc - (dur - outT)) / outT) : 0;
-  cp.hide = hide;
   const on = L.styles.map((v, k) => v ? k : -1).filter(k => k >= 0);
   cp.style = on.length ? on[Math.floor(hashI(i) * on.length) % on.length] : 0;   // mehrere gewählt: jede Zeile bekommt einen davon
+  const calm = cp.style === 2 || cp.style >= 5;                                  // Blende, Wischen, Gleiten: länger und weicher
+  const inT = Math.min(calm ? .8 : .5, dur * (calm ? .3 : .25)), outT = Math.min(calm ? .7 : .45, dur * (calm ? .28 : .22));
+  cp.tr = hide ? 1 : loc < inT ? 1 - smooth(0, 1, loc / inT) : loc > dur - outT ? smooth(0, 1, (loc - (dur - outT)) / outT) : 0;
+  cp.hide = hide;
+  cp.out = hide ? (T >= e0 ? 1 : 0) : (loc > dur - outT ? 1 : 0);
+  const d = L.dir === 4 ? (i % 2 ? 1 : 0) : L.dir;                               // 4 = abwechselnd rechts und links
+  cp.dx = [1, -1, 0, 0][d]; cp.dy = [0, 0, 1, -1][d];
 }
 
 /* Tippen im Takt: der Song läuft, jeder Tipp setzt den Beginn der nächsten Zeile */
@@ -2477,22 +2566,29 @@ $('tapClose').addEventListener('click', () => { tapAbort(); if (tapDlg.close) ta
 tapDlg.addEventListener('close', () => { if (tap) tapAbort(); });
 audio.addEventListener('ended', () => { if (tap && tap.running) tapFinish(); });
 
-const LY_STYLES = ['Glitch', 'Welle', 'Blende', 'Zersprengen', 'Punkte', 'Alle'];
+/* Einlauf-Stile: ruhige zuerst. Die Zahl ist der Code im Shader. */
+const LY_CHIPS = [['Ruhig', 'calm'], ['Blende', 2], ['Wischen', 5], ['Gleiten', 6], ['Welle', 1], ['Glitch', 0], ['Zersprengen', 3], ['Punkte', 4], ['Alle', 'all']];
+const LY_CALM = [2, 5, 6];
+const LY_DIRS = ['→ Rechts', '← Links', '↑ Oben', '↓ Unten', '⇄ Abwechselnd'];
 function buildLyrics() {
   const L = state.lyr;
   const box = $('lyStyle'); box.replaceChildren();
-  LY_STYLES.forEach((label, i) => {
-    const all = L.styles.every(Boolean);
+  LY_CHIPS.forEach(([label, code]) => {
+    const isCalm = L.styles.every((v, k) => !!v === LY_CALM.includes(k));
+    const pressed = code === 'calm' ? isCalm : code === 'all' ? L.styles.every(Boolean) : !!L.styles[code];
     const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = tr(label);
-    b.setAttribute('aria-pressed', i === 5 ? all : !!L.styles[i]);
+    b.setAttribute('aria-pressed', pressed);
     b.addEventListener('click', () => {
-      if (i === 5) L.styles = [1, 1, 1, 1, 1];
-      else if (L.styles[i]) { if (L.styles.filter(Boolean).length > 1) L.styles[i] = 0; }   // mindestens einer bleibt an
-      else L.styles[i] = 1;
+      if (code === 'calm') L.styles = [0, 1, 2, 3, 4, 5, 6].map(k => (LY_CALM.includes(k) ? 1 : 0));
+      else if (code === 'all') L.styles = [1, 1, 1, 1, 1, 1, 1];
+      else if (L.styles[code]) { if (L.styles.filter(Boolean).length > 1) L.styles[code] = 0; }   // mindestens einer bleibt an
+      else L.styles[code] = 1;
       buildLyrics(); dirty = true;
     });
     box.append(b);
   });
+  $('lyDirBox').hidden = !(L.styles[5] || L.styles[6]);
+  buildChips($('lyDir'), LY_DIRS.map(l => ({ label: tr(l) })), () => L.dir, i => { L.dir = i; dirty = true; });
   $('lySliders').replaceChildren(slider({ id: 's-per', label: tr('Sekunden pro Zeile'), min: 1, max: 12, step: .5, value: L.per, fmt: v => v.toFixed(1) + ' s', onInput: v => { L.per = v; } }));
   $('lyKw').value = L.kc;
   const dur = state.song ? state.song.dur : 60, sec = v => v.toFixed(1) + ' s';
@@ -2778,7 +2874,7 @@ addEventListener('resize', () => {
 const SAVE_KEY = 'xm-save-v1';
 const SAVE_KEYS = ['text', 'font', 'size', 'track', 'ox', 'oy', 'fxSel', 'fx', 'vals', 'pal', 'palBg', 'palTx', 'fmt', 'col', 'angle', 'ow', 'hollow', 'transp', 'expRes', 'bgsel', 'bgedit', 'bgp', 'bga', 'bgb'];
 const SAVE_MUSIC = ['srcs', 'tgtFx', 'tgtBg', 'tgtPulse', 'pumpAmt', 'sens', 'smooth'];
-const SAVE_LYR = ['on', 'text', 'styles', 'per', 'S', 'E', 'lat', 'kc'];
+const SAVE_LYR = ['on', 'text', 'styles', 'dir', 'per', 'S', 'E', 'lat', 'kc'];
 let noSave = false, lastSaved = '', coverSnap = null;
 function snapshot() {
   const o = {};
@@ -2786,6 +2882,7 @@ function snapshot() {
   o.music = {}; SAVE_MUSIC.forEach(k => { o.music[k] = state.music[k]; });
   o.lyr = {}; SAVE_LYR.forEach(k => { o.lyr[k] = state.lyr[k]; });
   o.img = { on: state.img.on, mode: state.img.mode, vals: state.img.vals, change: state.img.change, secs: state.img.secs, every: state.img.every, txt: state.img.txt, cur: state.img.cur };
+  o.box = { ...state.box };
   o.v = 2;
   return JSON.parse(JSON.stringify(o));
 }
@@ -2826,8 +2923,15 @@ function applySnap(sn) {
   const l = sn.lyr || {};
   if (typeof l.on === 'boolean') state.lyr.on = l.on;
   if (typeof l.text === 'string') state.lyr.text = l.text.slice(0, 8000);
-  if (isNums(l.styles, 5) && l.styles.some(Boolean)) state.lyr.styles = l.styles.map(v => (v ? 1 : 0));
-  else if (typeof l.style === 'number' && l.style >= 0 && l.style <= 5) state.lyr.styles = l.style === 5 ? [1, 1, 1, 1, 1] : [0, 1, 2, 3, 4].map(k => (k === l.style ? 1 : 0));   // alter Speicherstand
+  const ls = Array.isArray(l.styles) && (l.styles.length === 5 || l.styles.length === 7) && l.styles.every(v => typeof v === 'number') ? l.styles : null;
+  if (ls && ls.some(Boolean)) state.lyr.styles = [0, 1, 2, 3, 4, 5, 6].map(k => (ls[k] ? 1 : 0));
+  else if (typeof l.style === 'number' && l.style >= 0 && l.style <= 5) state.lyr.styles = [0, 1, 2, 3, 4, 5, 6].map(k => (l.style === 5 ? (k < 5 ? 1 : 0) : (k === l.style ? 1 : 0)));   // alter Speicherstand
+  if (typeof l.dir === 'number' && l.dir >= 0 && l.dir <= 4) state.lyr.dir = Math.round(l.dir);
+  const bo = sn.box || {};
+  if (typeof bo.on === 'boolean') state.box.on = bo.on;
+  if (typeof bo.mode === 'number' && (bo.mode === 0 || bo.mode === 1)) state.box.mode = bo.mode;
+  if (isHex(bo.color)) state.box.color = bo.color;
+  ['a', 'pad', 'rad'].forEach(k => { if (typeof bo[k] === 'number' && bo[k] >= 0 && bo[k] <= 1) state.box[k] = bo[k]; });
   ['per', 'S', 'E', 'lat'].forEach(k => { if (typeof l[k] === 'number' && isFinite(l[k])) state.lyr[k] = l[k]; });
   if (isHex(l.kc)) state.lyr.kc = l.kc;
   state.key = null; state.shuffled = false;
@@ -2835,7 +2939,7 @@ function applySnap(sn) {
   /* Oberfläche an den Zustand angleichen */
   $('text').value = state.text; $('lyText').value = state.lyr.text; $('lyOn').checked = state.lyr.on; $('lyBody').hidden = !state.lyr.on;
   buildFontChips(); syncFormatChips(); setFormat(state.fmt); buildRes();
-  buildTypeSliders(); buildPos(); buildFxGrid(); buildSliders(); buildSwatches(); buildColorSliders(); buildBg(); buildImg(); buildTabs(); buildMusic(); buildLyrics();
+  buildTypeSliders(); buildPos(); buildFxGrid(); buildSliders(); buildSwatches(); buildColorSliders(); buildBg(); buildImg(); buildBox(); buildTabs(); buildMusic(); buildLyrics();
   applyColors(); syncPlay(); syncKeyBtn(); updateLyrics();
   document.fonts.load(`${FONTS[state.font].w} 48px ${FONTS[state.font].fam}`, state.text).then(drawText).catch(() => {});
   dirty = true;
@@ -2904,13 +3008,13 @@ function setLang(l) {
   try { localStorage.setItem('xm-lang', l); } catch (e) { /* ohne Speicher */ }
   if (dlg.open) dlg.close();
   applyStatic();
-  buildTypeSliders(); buildPos(); buildFxGrid(); buildSliders(); buildSwatches(); buildColorSliders(); buildBg(); buildImg(); buildTabs(); buildDur(); buildRes(); buildMusic(); buildLyrics(); syncPlay(); syncKeyBtn();
+  buildTypeSliders(); buildPos(); buildFxGrid(); buildSliders(); buildSwatches(); buildColorSliders(); buildBg(); buildImg(); buildBox(); buildTabs(); buildDur(); buildRes(); buildMusic(); buildLyrics(); syncPlay(); syncKeyBtn();
   if (state.song) $('songBtn').textContent = tr('Anderen Song laden');
   $('lyInfo').textContent = lyInfoText();
 }
 document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => setLang(b.dataset.lang)));
 applyStatic();
-buildTypeSliders(); buildPos(); buildFxGrid(); buildSliders(); buildSwatches(); buildColorSliders(); buildBg(); buildImg(); buildTabs(); $('lyText').value = state.lyr.text; buildMusic(); buildLyrics(); applyColors(); syncPlay(); syncKeyBtn();
+buildTypeSliders(); buildPos(); buildFxGrid(); buildSliders(); buildSwatches(); buildColorSliders(); buildBg(); buildImg(); buildBox(); buildTabs(); $('lyText').value = state.lyr.text; buildMusic(); buildLyrics(); applyColors(); syncPlay(); syncKeyBtn();
 setFormat(0);
 document.fonts.load(`${FONTS[0].w} 48px ${FONTS[0].fam}`, state.text)
   .then(() => document.fonts.ready).then(drawText).catch(() => {});
