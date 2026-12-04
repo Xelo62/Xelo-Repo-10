@@ -147,6 +147,7 @@ textarea:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
 .tab[aria-selected="true"] { color: #fff; background: linear-gradient(160deg, #50566a, #424858); box-shadow: 3px 3px 9px rgba(0, 0, 0, .4), -1px -1px 4px rgba(255, 255, 255, .07); }
 .tab[aria-selected="true"] svg { stroke: var(--accent); }
 .tab[aria-selected="true"]::after { content: ""; position: absolute; left: 22%; right: 22%; bottom: 4px; height: 3px; border-radius: 2px; background: var(--accent); }
+.chip .badge { display: inline-grid; place-items: center; width: 19px; height: 19px; margin-left: 9px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font: 700 12px/1 var(--body); vertical-align: 1px; }
 .thumbs { display: flex; flex-wrap: wrap; gap: 10px; }
 .thumbs:empty { display: none; }
 .thumb { position: relative; width: 64px; height: 64px; }
@@ -493,6 +494,10 @@ MORPH</textarea>
           </div>
           <p class="sub" data-t>Bewegung</p>
           <div class="chips" id="imgMode" role="group" aria-label="Bewegung"></div>
+          <div class="stack" id="imgSeqBox">
+            <p class="hint" style="margin:0" data-t>Tippe mehrere Bewegungen an. Dann laufen sie der Reihe nach und werden ineinander überblendet. Die Zahl zeigt die Reihenfolge.</p>
+            <div class="sliders" id="imgSeqSl"></div>
+          </div>
           <div class="sliders" id="imgSliders"></div>
           <label class="switch"><input type="checkbox" id="imgTxt"><span data-t>Bild füllt die Schrift</span></label>
         </div>
@@ -672,7 +677,7 @@ const state = {
   fx: 0, vals: defaults(), pal: 0, fmt: 0,
   col: { bg: '#0c0c0e', c1: '#efe9dc', c2: '#b7ab92', oc: '#b7ab92' },
   angle: 120, ow: 0, hollow: false, transp: false, key: null,
-  img: { list: [], on: true, mode: 0, vals: [.5, .5, .5, 1], change: 0, secs: 6, every: 1, beats: 0, txt: false, cur: 0, a: 0, b: 0, mix: 0, mixStart: 0, mixDur: 350, lastBeat: 0, prevR: 0 },
+  img: { list: [], on: true, seq: [0], spin: .25, zoom: .33, mSecs: 20, mFade: 3, angle: 0, lastT: 0, mA: 0, mB: 0, mMix: 0, vals: [.5, .5, .5, 1], change: 0, secs: 6, every: 1, beats: 0, txt: false, cur: 0, a: 0, b: 0, mix: 0, mixStart: 0, mixDur: 350, lastBeat: 0, prevR: 0 },
   fxSel: [0, 0, 0, 1, 0, 0], shuffled: false, expRes: 2, palBg: 3, palTx: 3, bgsel: [0, 0, 0, 0, 0], bgedit: 0, bgp: [[], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1], [.5, .5, .5, .5, .6, 1]], bga: '#b7ab92', bgb: '#efe9dc', layer: 0,
   song: null, songName: '', pulseNow: 1,
   music: { srcs: [1, 0, 0], pk: [.12, .12, .12], tgtFx: true, tgtBg: true, tgtPulse: true, pumpAmt: .5, sens: .6, smooth: .5, react: 0, peak: .12 },
@@ -823,6 +828,9 @@ const EN = {
  "Pump-Stärke": "Pump strength",
  "Lade unter »Musik« einen Song, dann pumpt der Hintergrund im Takt.": "Load a song under “Music” and the background pumps to the beat.",
  "Neu": "New",
+ "Drehen": "Rotate", "Drehgeschwindigkeit": "Rotation speed", "Stopp": "Stop",
+ "Bewegung wechselt alle": "Motion changes every", "Überblenden über": "Blend over",
+ "Tippe mehrere Bewegungen an. Dann laufen sie der Reihe nach und werden ineinander überblendet. Die Zahl zeigt die Reihenfolge.": "Tap several motions. They then run one after another and blend into each other. The number shows the order.",
  "Ruhig": "Calm", "Wischen": "Wipe", "Gleiten": "Glide", "Richtung": "Direction",
  "→ Rechts": "→ Right", "← Links": "← Left", "↑ Oben": "↑ Up", "↓ Unten": "↓ Down", "⇄ Abwechselnd": "⇄ Alternating",
  "Textfeld": "Text box", "Feld hinter der Schrift": "Box behind the text", "Ein Block": "One block", "Feldfarbe": "Box color",
@@ -875,14 +883,14 @@ void main(){ v_uv = a * .5 + .5; gl_Position = vec4(a, 0., 1.); }`;
 
 const FS = `precision highp float;
 uniform sampler2D u_tex; uniform vec2 u_res; uniform float u_time; uniform vec4 u_fxm; uniform vec4 u_pa[4];
-uniform sampler2D u_img0; uniform sampler2D u_img1; uniform float u_img; uniform float u_imode; uniform vec4 u_ipa; uniform float u_imix; uniform vec2 u_iia; uniform float u_imgtxt;
+uniform sampler2D u_img0; uniform sampler2D u_img1; uniform float u_img; uniform vec3 u_imodes; uniform float u_iang; uniform float u_izoom; uniform vec4 u_ipa; uniform float u_imix; uniform vec2 u_iia; uniform float u_imgtxt;
 uniform vec3 u_bg; uniform vec3 u_c1; uniform vec3 u_c2; uniform vec3 u_sc;
 uniform float u_ang; uniform float u_ow; uniform float u_hollow; uniform float u_transp; uniform float u_loop; uniform float u_solid;
 uniform float u_pulse; uniform vec3 u_kc; uniform vec2 u_cap; uniform vec3 u_cap2;
 uniform sampler2D u_box; uniform float u_boxon; uniform vec3 u_boxc; uniform float u_boxa;
 uniform vec2 u_off; uniform float u_bz; uniform vec4 u_bgm; uniform float u_bos[4]; uniform vec3 u_bps[4]; uniform vec2 u_bqs[4]; uniform vec3 u_ba; uniform vec3 u_bb; uniform float u_showbg; uniform float u_showtxt;
 varying vec2 v_uv;
-vec3 g_bp; vec2 g_bq;
+vec3 g_bp; vec2 g_bq; float g_fit;
 
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p){
@@ -1030,39 +1038,49 @@ vec4 bgSpheres(vec2 p, float t){
 /* Bild: zwei Bilder (für den Wechsel), eine von sechs Bewegungen */
 vec2 mirr(vec2 u){ return 1. - abs(1. - mod(u, 2.)); }
 vec2 rot2(vec2 p, float a){ float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
-vec3 imgPix(vec2 q){
+vec4 imgSamp(sampler2D t, vec2 u){
+  float inside = 1.;
+  if (g_fit > .5) { inside = step(0., u.x) * step(u.x, 1.) * step(0., u.y) * step(u.y, 1.); u = clamp(u, 0., 1.); }   // „Drehen“: außerhalb des Bildes bleibt alles frei
+  else u = mirr(u);
+  vec4 c = texture2D(t, u);
+  c.a *= inside;
+  return vec4(c.rgb * c.a, c.a);                  // vormultipliziert, damit PNGs mit durchsichtigem Rand sauber stehen
+}
+vec4 imgPix(vec2 q){
   float asp = u_res.x / u_res.y;
-  float cA = max(asp / u_iia.x, 1.);
-  vec3 a = texture2D(u_img0, mirr(q / (cA * vec2(u_iia.x, 1.)) + .5)).rgb;
+  float cA = g_fit > .5 ? 1. : max(asp / u_iia.x, 1.);
+  vec4 a = imgSamp(u_img0, q / (cA * vec2(u_iia.x, 1.)) + .5);
   if (u_imix < .002) return a;
-  float cB = max(asp / u_iia.y, 1.);
-  vec3 b = texture2D(u_img1, mirr(q / (cB * vec2(u_iia.y, 1.)) + .5)).rgb;
+  float cB = g_fit > .5 ? 1. : max(asp / u_iia.y, 1.);
+  vec4 b = imgSamp(u_img1, q / (cB * vec2(u_iia.y, 1.)) + .5);
   return mix(a, b, u_imix);
 }
-vec3 imgSplit(vec2 q, float ab){
+vec4 imgSplit(vec2 q, float ab){
   if (ab < .0005) return imgPix(q);
-  return vec3(imgPix(q + vec2(ab, 0.)).r, imgPix(q).g, imgPix(q - vec2(ab, 0.)).b);
+  vec4 g = imgPix(q);
+  return vec4(imgPix(q + vec2(ab, 0.)).r, g.g, imgPix(q - vec2(ab, 0.)).b, g.a);
 }
-vec3 imgLayer(vec2 p, float t){
+vec4 imgLayerM(vec2 p, float t, float md){
   float sp = mix(.15, 1.6, u_ipa.x), st = u_ipa.y, cn = u_ipa.z;
   float ph = t * sp;
   vec2 q = p; float ab = 0.;
-  if (u_imode < .5) {            // Zoom & Drift: langsame Kamerafahrt
+  g_fit = 0.;
+  if (md < .5) {                 // Zoom & Drift: langsame Kamerafahrt
     float z = 1.12 + st * .5 * (.5 + .5 * sin(ph * .35));
     q = rot2(p, sin(ph * .13) * .12 * st) / z + vec2(sin(ph * .21), cos(ph * .17)) * .08 * (.3 + st);
-  } else if (u_imode < 1.5) {    // Kaleidoskop
+  } else if (md < 1.5) {         // Kaleidoskop
     float n = floor(mix(3., 12., cn) + .5);
     float seg = 6.2831853 / n;
     float a = atan(p.y, p.x) + ph * .25;
     a = abs(mod(a, seg) - seg * .5);
     q = length(p) * vec2(cos(a), sin(a)) * mix(.45, 1.3, st) + vec2(sin(ph * .3), cos(ph * .23)) * .12;
-  } else if (u_imode < 2.5) {    // Spiegel
+  } else if (md < 2.5) {         // Spiegel
     vec2 f = abs(rot2(p, ph * .08 * (.2 + st * 2.)));
     q = f * mix(.55, 1.6, cn) + vec2(sin(ph * .25), cos(ph * .2)) * .1;
-  } else if (u_imode < 3.5) {    // Wellen
+  } else if (md < 3.5) {         // Wellen
     float f = mix(3., 14., cn);
     q = p / 1.1 + vec2(sin(p.y * f + ph * 2.), cos(p.x * f * .8 + ph * 1.7)) * st * .06;
-  } else if (u_imode < 4.5) {    // Glitch
+  } else if (md < 4.5) {         // Glitch
     float rows = mix(8., 60., cn);
     float tt = floor(t * mix(2., 14., u_ipa.x));
     float row = floor((p.y + .5) * rows);
@@ -1070,15 +1088,23 @@ vec3 imgLayer(vec2 p, float t){
     float on = step(1. - st * .6, r);
     q = p / 1.08; q.x += (r2 - .5) * st * .5 * on;
     ab = st * .03 * (.2 + .8 * on);
-  } else {                       // Kacheln: das Bild wiederholt sich, jede Kachel mit eigenem Ausschnitt
+  } else if (md < 5.5) {         // Kacheln: das Bild wiederholt sich, jede Kachel mit eigenem Ausschnitt
     float n = floor(mix(2., 8., cn) + .5);
     vec2 g = p * n, id = floor(g);
     vec2 f = fract(g) - .5;
     vec2 h = hash2(id);
     if (mod(id.x + id.y, 2.) > .5) f.x = -f.x;
     q = f * mix(1., .55, st) + (h - .5) * st * .8 * (.5 + .5 * sin(ph + h.x * 6.2831853));
+  } else {                       // Drehen: Bild liegt mittig (Höhe passt) und dreht sich um die Mitte, z. B. für Mandalas
+    g_fit = 1.;
+    q = rot2(p, u_iang) / mix(.4, 2.2, u_izoom);
   }
   return imgSplit(q, ab);
+}
+vec4 imgLayer(vec2 p, float t){
+  vec4 c = imgLayerM(p, t, u_imodes.x);
+  if (u_imodes.z > .002) c = mix(c, imgLayerM(p, t, u_imodes.y), u_imodes.z);
+  return c;
 }
 
 void main(){
@@ -1178,14 +1204,14 @@ void main(){
   float mg = mask(suv);
   float mb = mask(suv - vec2(ab, 0.));
 
-  vec3 icol = vec3(0.);
+  vec4 icol = vec4(0.);
   if (u_img > .5) icol = imgLayer(p / u_bz, t);
 
   // Verlauf (Winkel wie in CSS: 90° = links nach rechts, 180° = oben nach unten)
   vec2 gd = vec2(sin(u_ang), -cos(u_ang));
   float ext = abs(gd.x) * asp + abs(gd.y);
   vec3 tc = mix(u_c1, u_c2, clamp(dot(p - u_off * k, gd) / ext + .5, 0., 1.));
-  tc = mix(tc, icol, u_imgtxt);
+  tc = mix(tc, icol.rgb + tc * (1. - icol.a), u_imgtxt);
   vec3 tcc = mix(tc, u_kc, step(.5, 1. - texture2D(u_tex, suv - u_off).g));
 
   // Kontur aus 12 Messpunkten um den Rand
@@ -1206,7 +1232,7 @@ void main(){
   float fr = mr * keep, fg = mg * keep, fb = mb * keep;
   sA *= u_showtxt * capA;
   vec4 dst = u_transp > .5 ? vec4(0.) : vec4(u_bg, 1.);
-  if (u_showbg > .5 && u_img > .5) { float io = u_ipa.w; dst = vec4(icol * mix(1., .42, u_imgtxt) * io, io) + dst * (1. - io); }   // füllt das Bild die Schrift, wird der Hintergrund abgedunkelt
+  if (u_showbg > .5 && u_img > .5) { float io = u_ipa.w, ia_ = icol.a * io; dst = vec4(icol.rgb * mix(1., .42, u_imgtxt) * io, ia_) + dst * (1. - ia_); }   // füllt das Bild die Schrift, wird der Hintergrund abgedunkelt
   if (u_showbg > .5) {
     if (u_bgm.x > .5) { g_bp = u_bps[0]; g_bq = u_bqs[0]; vec4 b = bgDots(p / u_bz, t); b.a *= u_bos[0]; dst = vec4(b.rgb * b.a, b.a) + dst * (1. - b.a); }
     if (u_bgm.y > .5) { g_bp = u_bps[1]; g_bq = u_bqs[1]; vec4 b = bgNet(p / u_bz, t); b.a *= u_bos[1]; dst = vec4(b.rgb * b.a, b.a) + dst * (1. - b.a); }
@@ -1242,7 +1268,7 @@ const loc = gl.getAttribLocation(prog, 'a');
 gl.enableVertexAttribArray(loc);
 gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
 const U = {};
-['u_tex', 'u_res', 'u_time', 'u_fxm', 'u_pa', 'u_bg', 'u_c1', 'u_c2', 'u_sc', 'u_ang', 'u_ow', 'u_hollow', 'u_transp', 'u_loop', 'u_solid', 'u_off', 'u_pulse', 'u_kc', 'u_cap', 'u_bz', 'u_bgm', 'u_bos', 'u_bps', 'u_bqs', 'u_ba', 'u_bb', 'u_showbg', 'u_showtxt', 'u_img0', 'u_img1', 'u_img', 'u_imode', 'u_ipa', 'u_imix', 'u_iia', 'u_imgtxt', 'u_cap2', 'u_box', 'u_boxon', 'u_boxc', 'u_boxa'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
+['u_tex', 'u_res', 'u_time', 'u_fxm', 'u_pa', 'u_bg', 'u_c1', 'u_c2', 'u_sc', 'u_ang', 'u_ow', 'u_hollow', 'u_transp', 'u_loop', 'u_solid', 'u_off', 'u_pulse', 'u_kc', 'u_cap', 'u_bz', 'u_bgm', 'u_bos', 'u_bps', 'u_bqs', 'u_ba', 'u_bb', 'u_showbg', 'u_showtxt', 'u_img0', 'u_img1', 'u_img', 'u_imodes', 'u_iang', 'u_izoom', 'u_ipa', 'u_imix', 'u_iia', 'u_imgtxt', 'u_cap2', 'u_box', 'u_boxon', 'u_boxc', 'u_boxa'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
 const texture = gl.createTexture();
 gl.bindTexture(gl.TEXTURE_2D, texture);
 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -1527,7 +1553,8 @@ function render() {
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, A.tex);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, B.tex);
     gl.activeTexture(gl.TEXTURE0);
-    gl.uniform1f(U.u_imode, I.mode); gl.uniform4f(U.u_ipa, I.vals[0], I.vals[1], I.vals[2], I.vals[3]);
+    gl.uniform3f(U.u_imodes, I.mA, I.mB, I.mMix); gl.uniform1f(U.u_iang, I.angle); gl.uniform1f(U.u_izoom, I.zoom);
+    gl.uniform4f(U.u_ipa, I.vals[0], I.vals[1], I.vals[2], I.vals[3]);
     gl.uniform1f(U.u_imix, I.mix); gl.uniform2f(U.u_iia, A.ia, B.ia);
   }
   gl.uniform4f(U.u_bgm, state.bgsel[1] ? 1 : 0, state.bgsel[2] ? 1 : 0, state.bgsel[3] ? 1 : 0, state.bgsel[4] ? 1 : 0);
@@ -1914,7 +1941,10 @@ $('boxC').addEventListener('input', e => { state.box.color = e.target.value; dir
 
 /* ---------- Bilder ---------- */
 const IMG_MAX = 9, IMG_PX = 1920;
-const IMG_MODES = ['Zoom & Drift', 'Kaleidoskop', 'Spiegel', 'Wellen', 'Glitch', 'Kacheln'];
+const IMG_MODES = ['Zoom & Drift', 'Kaleidoskop', 'Spiegel', 'Wellen', 'Glitch', 'Kacheln', 'Drehen'];
+/* Drehgeschwindigkeit: -1 bis 1, in Bogenmaß pro Sekunde. 0,25 ist etwa eine Umdrehung pro Minute, 1 etwa alle 4 Sekunden. */
+const spinOmega = v => (Math.abs(v) < .02 ? 0 : Math.sign(v) * (.03 + 1.4 * v * v));
+const spinFmt = v => (Math.abs(v) < .02 ? tr('Stopp') : (v > 0 ? '↻ ' : '↺ ') + Math.round(2 * Math.PI / spinOmega(v)) + ' s');
 const IMG_CHANGE = ['Ein Bild', 'Diashow', 'Beat', 'Zeile'];
 let imgFiles = [];
 async function makeImage(file) {
@@ -1963,6 +1993,16 @@ function imgFrame() {
   const I = state.img, n = I.list.length;
   if (!n) return;
   const now = performance.now(), R = state.song ? state.music.react : 0, wrap = i => ((i % n) + n) % n;
+  /* Bewegung: Reihenfolge mit Überblendung und Drehwinkel (läuft mit der Zeit, auch beim Video-Export) */
+  const Tm = state.song ? audio.currentTime : state.t, dtm = state.t - I.lastT;
+  I.lastT = state.t;
+  if (dtm > 0 && dtm < 1) I.angle += dtm * spinOmega(I.spin);
+  const seq = I.seq.length ? I.seq : [0];
+  if (seq.length === 1) { I.mA = I.mB = seq[0]; I.mMix = 0; }
+  else {
+    const per = Math.max(2, I.mSecs), idx = Math.floor(Tm / per), ph = Tm / per - idx, f = Math.min(.9, I.mFade / per);
+    I.mA = seq[idx % seq.length]; I.mB = seq[(idx + 1) % seq.length]; I.mMix = smooth(1 - f, 1, ph);
+  }
   if (I.change === 0 || n === 1) { I.a = I.b = wrap(I.cur); I.mix = 0; return; }
   if (I.change === 1) {
     const T = state.song ? audio.currentTime : state.t, seg = Math.floor(T / I.secs), ph = T / I.secs - seg;
@@ -2001,9 +2041,29 @@ function buildImg() {
   });
   $('imgBody').hidden = !n;
   $('imgOn').checked = I.on; $('imgTxt').checked = I.txt;
-  buildChips($('imgMode'), IMG_MODES.map(l => ({ label: tr(l) })), () => I.mode, i => { I.mode = i; buildImg(); dirty = true; });
-  const L = [['Tempo', 0], ['Stärke', 1], ['Anzahl', 2], ['Deckkraft', 3]].filter(([, k]) => k !== 2 || I.mode > 0);
-  $('imgSliders').replaceChildren(...L.map(([label, k]) => slider({ id: 'img' + k, label: tr(label), min: 0, max: 1, step: .001, value: I.vals[k], fmt: fmtPct, onInput: v => { I.vals[k] = v; } })));
+  const seq = I.seq, mbox = $('imgMode'); mbox.replaceChildren();
+  IMG_MODES.forEach((label, i) => {
+    const pos = seq.indexOf(i);
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip';
+    b.setAttribute('aria-pressed', pos >= 0);
+    b.append(document.createTextNode(tr(label)));
+    if (seq.length > 1 && pos >= 0) { const nb = document.createElement('span'); nb.className = 'badge'; nb.textContent = pos + 1; b.append(nb); }
+    b.addEventListener('click', () => { if (pos >= 0) { if (seq.length > 1) seq.splice(pos, 1); } else seq.push(i); buildImg(); dirty = true; });
+    mbox.append(b);
+  });
+  const vs = (id, label, k) => slider({ id, label: tr(label), min: 0, max: 1, step: .001, value: I.vals[k], fmt: fmtPct, onInput: v => { I.vals[k] = v; } });
+  const sl2 = [];
+  if (seq.some(k => k !== 6)) sl2.push(vs('img0', 'Tempo', 0), vs('img1', 'Stärke', 1));
+  if (seq.some(k => k >= 1 && k <= 5)) sl2.push(vs('img2', 'Anzahl', 2));
+  if (seq.includes(6)) {
+    sl2.push(slider({ id: 'img-spin', label: tr('Drehgeschwindigkeit'), min: -1, max: 1, step: .01, value: I.spin, fmt: spinFmt, onInput: v => { I.spin = v; } }));
+    sl2.push(slider({ id: 'img-zoom', label: tr('Größe'), min: 0, max: 1, step: .01, value: I.zoom, fmt: fmtPct, onInput: v => { I.zoom = v; } }));
+  }
+  sl2.push(vs('img3', 'Deckkraft', 3));
+  $('imgSliders').replaceChildren(...sl2);
+  $('imgSeqSl').replaceChildren(...(seq.length > 1 ? [
+    slider({ id: 's-mseq', label: tr('Bewegung wechselt alle'), min: 5, max: 120, step: 1, value: I.mSecs, fmt: v => v + ' s', onInput: v => { I.mSecs = v; } }),
+    slider({ id: 's-mfade', label: tr('Überblenden über'), min: 1, max: 10, step: .5, value: I.mFade, fmt: v => v.toFixed(1) + ' s', onInput: v => { I.mFade = v; } })] : []));
   $('imgChangeBox').hidden = n < 2;
   if (n > 1) {
     buildChips($('imgChange'), IMG_CHANGE.map(l => ({ label: tr(l) })), () => I.change, i => { I.change = i; I.mix = 0; I.mixStart = 0; I.beats = 0; I.a = I.b = I.cur; buildImg(); dirty = true; });
@@ -2881,7 +2941,7 @@ function snapshot() {
   SAVE_KEYS.forEach(k => { o[k] = state[k]; });
   o.music = {}; SAVE_MUSIC.forEach(k => { o.music[k] = state.music[k]; });
   o.lyr = {}; SAVE_LYR.forEach(k => { o.lyr[k] = state.lyr[k]; });
-  o.img = { on: state.img.on, mode: state.img.mode, vals: state.img.vals, change: state.img.change, secs: state.img.secs, every: state.img.every, txt: state.img.txt, cur: state.img.cur };
+  o.img = { on: state.img.on, seq: state.img.seq, spin: state.img.spin, zoom: state.img.zoom, mSecs: state.img.mSecs, mFade: state.img.mFade, vals: state.img.vals, change: state.img.change, secs: state.img.secs, every: state.img.every, txt: state.img.txt, cur: state.img.cur };
   o.box = { ...state.box };
   o.v = 2;
   return JSON.parse(JSON.stringify(o));
@@ -2914,7 +2974,12 @@ function applySnap(sn) {
   const im = sn.img || {};
   if (typeof im.on === 'boolean') state.img.on = im.on;
   if (typeof im.txt === 'boolean') state.img.txt = im.txt;
-  if (typeof im.mode === 'number' && im.mode >= 0 && im.mode < IMG_MODES.length) state.img.mode = im.mode | 0;
+  if (Array.isArray(im.seq) && im.seq.length >= 1 && im.seq.length <= IMG_MODES.length && im.seq.every(v => Number.isInteger(v) && v >= 0 && v < IMG_MODES.length) && new Set(im.seq).size === im.seq.length) state.img.seq = im.seq.slice();
+  else if (typeof im.mode === 'number' && im.mode >= 0 && im.mode < IMG_MODES.length) state.img.seq = [im.mode | 0];   // alter Speicherstand
+  if (typeof im.spin === 'number' && im.spin >= -1 && im.spin <= 1) state.img.spin = im.spin;
+  if (typeof im.zoom === 'number' && im.zoom >= 0 && im.zoom <= 1) state.img.zoom = im.zoom;
+  if (typeof im.mSecs === 'number' && im.mSecs >= 5 && im.mSecs <= 120) state.img.mSecs = im.mSecs;
+  if (typeof im.mFade === 'number' && im.mFade >= 1 && im.mFade <= 10) state.img.mFade = im.mFade;
   if (typeof im.change === 'number' && im.change >= 0 && im.change < IMG_CHANGE.length) state.img.change = im.change | 0;
   if (typeof im.secs === 'number' && im.secs >= 1 && im.secs <= 20) state.img.secs = im.secs;
   if (typeof im.every === 'number' && im.every >= 1 && im.every <= 8) state.img.every = Math.round(im.every);
