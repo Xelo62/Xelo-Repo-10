@@ -38,6 +38,7 @@ Neon und Glühen, Verläufe als Hauptwirkung, Glühbirnen, Gehirne, Roboter, Sto
 - dots: Punkte-Raster mit einem orangenen Punkt (Abfolge, Konstanz, Fortschritt).
 - circles: zwei Kreise (zwei Dinge treffen sich).
 - stat: große Zahl, nur bei echter Zahl.
+- poster: großer Ring mit Skala, Pfeil, Punktraster und kleinen Beschriftungen aus dem Post (Referenz: technisches Poster). Details sind Dekor, nie Träger von Inhalt.
 
 ## Offen
 Ob die Palette auf LinkedIn gut wirkt, wird am Anfang getestet. Orange #AA5600 ist ein gedecktes Retro-Orange; wenn es zu matt wirkt, einen helleren Akzent (zum Beispiel #EE7730 aus den Referenzen) für kleine Flächen ergänzen.
