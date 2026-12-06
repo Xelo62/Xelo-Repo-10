@@ -546,7 +546,11 @@ async function makeImage(instr){const d=D();if(!d){status('#imgStatus','Kein Ent
     const L=(v,n)=>String(v||'').replace(/[—–]/g,',').slice(0,n);
     const dd=S.drafts.find(x=>x.id===d.id)||d;
     dd.img={template:['type','circles','stat'].includes(r.template)?r.template:'type',headline:L(r.headline,70),caption:L(r.caption,70),labelA:L(r.labelA,9),labelB:L(r.labelB,9),number:L(r.number,6)};
-    save();imgUi();proof();status('#imgStatus','Bild fertig. Kommentiere es unten, wenn du etwas ändern willst.');$('#imgRev').value=''}
+    const spec=dd.img;save();imgUi();proof();
+    const ip=$('#imgPrev');ip.src=imgUrl(spec);ip.hidden=false;$('#imgBtn').textContent='Neu entwerfen';$('#imgRevRow').hidden=false;
+    logLine('Bild: Vorlage '+spec.template+', Text „'+spec.headline+'“, Entwurf '+dd.id);
+    status('#imgStatus','Bild fertig. Es steht direkt darunter. Kommentiere es im Feld darunter, wenn du etwas ändern willst.');$('#imgRev').value='';
+    setTimeout(()=>{const c=D();if(!c||!c.img){logLine('Warnung: Der Entwurf hat das Bild wieder verloren. Ich setze es erneut.');if(c){c.img=spec;save();imgUi();proof()}}},1500)}
   catch(e){status('#imgStatus',esc(errText(e)),1)}finally{busy=false;setBusy(false)}}
 $('#imgBtn').onclick=()=>makeImage('');
 $('#imgRevBtn').onclick=()=>{const v=$('#imgRev').value.trim();if(v)makeImage(v)};
