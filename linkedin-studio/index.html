@@ -161,6 +161,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
   <div class="cockpit">
     <div id="cards"></div>
     <aside class="studio" id="studio" aria-label="Arbeitsbereich">
+      <details class="how" style="margin-bottom:10px"><summary>Verlauf (was gerade lief)</summary><pre id="logList" style="white-space:pre-wrap;font-size:12px;margin:6px 0 0;color:var(--mute)">Noch nichts.</pre></details>
       <div id="stEmpty" class="empty">Wähle links einen Trend und klicke „Post bauen“. Hier entsteht dein Post mit Bild.</div>
       <div id="st" hidden>
         <div class="row"><select id="draftSel" aria-label="Entwurf wählen" style="flex:1 1 200px"></select></div>
@@ -180,6 +181,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
           <div class="row" style="margin-top:8px"><button class="dark sm" id="imgBtn" type="button">Bild erstellen</button><button class="ghost sm" id="imgDl" type="button" hidden>Als PNG speichern</button><button class="ghost sm" id="imgRm" type="button" hidden>Bild entfernen</button></div>
           <div class="row" style="margin-top:8px;flex-wrap:nowrap" id="imgRevRow" hidden><input id="imgRev" aria-label="Bild ändern" placeholder="Bild kommentieren, z. B. „Kreise statt Text“"><button class="dark" id="imgRevBtn" type="button">Ändern</button></div>
           <p class="status" id="imgStatus" role="status"></p>
+          <img id="imgPrev" alt="Bildvorschau" hidden style="width:100%;max-width:360px;border-radius:12px;margin-top:8px;border:1px solid var(--line)">
         </div>
 
         <div class="sec"><h3>Text bearbeiten</h3>
@@ -343,7 +345,9 @@ async function ask(prompt,tier='default'){if(!sample)throw{code:'not_granted',me
   if(sample.json){try{return await sample.json(prompt,{modelTier:tier})}catch(e){if(e&&e.code)throw e}}
   const r=await sample(prompt,{modelTier:tier});const m=r.text.match(/\{[\s\S]*\}/);return JSON.parse(m?m[0]:r.text)}
 function errText(e){const c=e&&e.code;return c==='server_not_connected'?'Connector nicht verbunden: in claude.ai unter Einstellungen → Connectors hinzufügen.':c==='needs_reauth'?'Connector neu verbinden: claude.ai → Einstellungen → Connectors.':c==='not_in_manifest'||c==='approval_required'?'Zugriff wurde nicht erlaubt. Beim nächsten Klick erneut erlauben.':c==='rate_limited'?'Kurz warten, dann erneut versuchen.':c==='not_granted'?'Diese Funktion ist in dieser Ansicht nicht verfügbar. Öffne die Seite in claude.ai.':c==='declined'?'Abgebrochen.':(e&&e.message)||'Unbekannter Fehler.'}
-function status(sel,html,err){const el=$(sel);el.classList.toggle('err',!!err);el.innerHTML=html}
+const LOG=[];
+function logLine(t){const d=new Date();LOG.unshift(String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+':'+String(d.getSeconds()).padStart(2,'0')+'  '+t);LOG.length=Math.min(LOG.length,25);const el=$('#logList');if(el)el.textContent=LOG.join('\n')}
+function status(sel,html,err){const el=$(sel);el.classList.toggle('err',!!err);el.innerHTML=html;const t=String(html).replace(/<[^>]*>/g,'').trim();if(t)logLine((err?'Fehler: ':'')+t)}
 function setBusy(b){['#scanBtn','#ideaBtn','#ideaDirect','#revBtn','#imgBtn','#imgRevBtn'].forEach(s=>{const e=$(s);if(e)e.disabled=b})}
 
 /* ---------- Radar: sechs Formate aus dem Video ---------- */
@@ -533,8 +537,8 @@ function svgFor(s){const ink='#141414',paper='#f3f2ef',acc='#e8441a',ff='Helveti
   else b=T(wrap(s.headline,16).slice(0,6),90,300,96,112,paper)+T(wrap(s.caption,40).slice(0,2),90,950,38,52,paper,400);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200" width="1200" height="1200"><rect width="1200" height="1200" fill="${ink}"/>${b}<circle cx="106" cy="1112" r="14" fill="${acc}"/><text x="136" y="1124" font-family="${ff}" font-size="32" font-weight="600" fill="${paper}">Open Spirits Design</text></svg>`}
 const imgUrl=s=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svgFor(s));
-function imgUi(){const d=D();const has=!!(d&&d.img);$('#imgBtn').textContent=has?'Neu entwerfen':'Bild erstellen';$('#imgDl').hidden=!has||!dls;$('#imgRm').hidden=!has;$('#imgRevRow').hidden=!has}
-async function makeImage(instr){const d=D();if(!d||busy)return;busy=true;setBusy(true);status('#imgStatus','<span class="spin"></span>Gestalte Bild…');
+function imgUi(){const d=D();const has=!!(d&&d.img);$('#imgBtn').textContent=has?'Neu entwerfen':'Bild erstellen';$('#imgDl').hidden=!has||!dls;$('#imgRm').hidden=!has;$('#imgRevRow').hidden=!has;const ip=$('#imgPrev');ip.hidden=!has;if(has)ip.src=imgUrl(d.img)}
+async function makeImage(instr){const d=D();if(!d){status('#imgStatus','Kein Entwurf gewählt. Wähle oben einen Entwurf.',1);return}if(busy){status('#imgStatus','Es läuft noch etwas anderes. Kurz warten.',1);return}busy=true;setBusy(true);$('#imgBtn').textContent='Gestalte…';status('#imgStatus','<span class="spin"></span>Gestalte Bild… (dauert etwa 10 bis 20 Sekunden)');
   try{const r=await ask(`Entwirf ein quadratisches Bild (Templates) für diesen LinkedIn-Post eines Brand-Designers. Bildsprache: ruhig, typografisch, dunkler Grund. Wähle ein Template:\n- "type": große Aussage (Standard)\n- "circles": zwei sich überlappende Kreise mit zwei Begriffen, wenn der Post zwei Dinge zusammenbringt (z. B. Founder und Brand)\n- "stat": nur wenn der Post eine echte Zahl enthält. Nie eine Zahl erfinden.\nFelder (Sprache wie der Post): headline (max 60 Zeichen, aus dem Post abgeleitet), caption (max 60 Zeichen, optional), labelA und labelB (je max 9 Zeichen, nur circles), number (nur stat, max 6 Zeichen). Keine Emojis, keine Gedankenstriche.\n${instr?'Änderungswunsch des Designers: '+instr+'\nBisheriges Bild: '+JSON.stringify(d.img||{})+'\n':''}\nPOST:\n${d.text}\n\nNur JSON: {"template":"type|circles|stat","headline":"","caption":"","labelA":"","labelB":"","number":""}`,'quick');
     const L=(v,n)=>String(v||'').replace(/[—–]/g,',').slice(0,n);
     d.img={template:['type','circles','stat'].includes(r.template)?r.template:'type',headline:L(r.headline,70),caption:L(r.caption,70),labelA:L(r.labelA,9),labelB:L(r.labelB,9),number:L(r.number,6)};
