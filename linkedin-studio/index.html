@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
+[hidden]{display:none!important}
 /* VOICE: a calm studio cockpit for one designer on a big monitor; precise, no hype.
    IDEA: a light table: six X clippings laid out as a grid, the proof sheet (LinkedIn post, image, edit tools) pinned beside it.
    PICTURE: the cockpit itself; six large trend cards with the real source post and its numbers, and a life-size LinkedIn proof.
@@ -315,11 +316,12 @@ let db=null, docRef=null, mcp=null, sample=null, dls=null, brands=[], cur=null, 
 /* ---------- storage ---------- */
 function local(){try{return JSON.parse(localStorage.getItem('trend-atelier')||'null')}catch{return null}}
 let saveT=null, saving=Promise.resolve();
-function save(){clearTimeout(saveT);saveT=setTimeout(()=>{
+let touched=false;
+function save(){touched=true;clearTimeout(saveT);saveT=setTimeout(()=>{
   S.trends=S.trends.slice(0,40);S.drafts=S.drafts.slice(0,60);
   const body=JSON.parse(JSON.stringify(S));
   try{localStorage.setItem('trend-atelier',JSON.stringify(body))}catch{}
-  if(docRef)saving=saving.then(()=>docRef.set(body)).catch(()=>{});
+  if(docRef)saving=saving.then(()=>docRef.set(body)).catch(e=>logLine('Speichern im Konto fehlgeschlagen: '+((e&&e.message)||e)));
 },600)}
 const l0=local(); if(l0) S={...S,...l0,profile:mergeProfile(l0.profile)};
 
@@ -614,7 +616,7 @@ fillProfile();renderTopics();renderCards();route();
   [mcp,sample,dls]=await Promise.all([use('mcp'),use('sample'),use('downloads')]);imgUi();
   try{db=await use('db');const user=await use('user');const uid=user&&await user.id();
     if(db&&uid){docRef=db.doc(`data/users/${uid}/studio`);const snap=await Promise.race([docRef.get(),new Promise((_,j)=>setTimeout(()=>j('timeout'),1e4))]);
-      if(snap.exists){const v=snap.data();S={...S,...v,profile:mergeProfile(v.profile)};fillProfile();renderTopics();renderCards();route()}else save()}}catch{}
+      if(snap.exists){const v=snap.data();if(touched){const have=new Set(S.drafts.map(x=>x.id));S.drafts=[...S.drafts,...(v.drafts||[]).filter(x=>!have.has(x.id))];save();logLine('Konto-Daten geladen, deine letzten Änderungen blieben erhalten.')}else{S={...S,...v,profile:mergeProfile(v.profile)};fillProfile();renderTopics();renderCards();route();logLine('Konto-Daten geladen.')}}else save()}}catch{}
   if(S.seedV!==SEED_V){const old=new Map(S.trends.map(t=>[t.id,t]));const ids=new Set(SEED.map(t=>t.id));S.trends=[...SEED.map(t=>({...t,found:Date.now(),state:(old.get(t.id)||{}).state==='gebaut'?'gebaut':'neu'})),...S.trends.filter(t=>!ids.has(t.id)&&t.state==='gebaut')];S.seedV=SEED_V;S.seeded=true;save();renderCards()}
   if(!sample)status('#scanStatus','Claude ist in dieser Ansicht nicht verfügbar. Öffne das Trend-Atelier in claude.ai.',1);
   loadBrands();
