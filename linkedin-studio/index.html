@@ -545,8 +545,8 @@ async function makeImage(instr){const d=D();if(!d){status('#imgStatus','Kein Ent
   try{const r=await ask(`Entwirf ein quadratisches Bild (Templates) für diesen LinkedIn-Post eines Brand-Designers. Bildsprache: ruhig, typografisch, dunkler Grund. Wähle ein Template:\n- "type": große Aussage (Standard)\n- "circles": zwei sich überlappende Kreise mit zwei Begriffen, wenn der Post zwei Dinge zusammenbringt (z. B. Founder und Brand)\n- "stat": nur wenn der Post eine echte Zahl enthält. Nie eine Zahl erfinden.\nFelder (Sprache wie der Post): headline (max 60 Zeichen, aus dem Post abgeleitet), caption (max 60 Zeichen, optional), labelA und labelB (je max 9 Zeichen, nur circles), number (nur stat, max 6 Zeichen). Keine Emojis, keine Gedankenstriche.\n${instr?'Änderungswunsch des Designers: '+instr+'\nBisheriges Bild: '+JSON.stringify(d.img||{})+'\n':''}\nPOST:\n${d.text}\n\nNur JSON: {"template":"type|circles|stat","headline":"","caption":"","labelA":"","labelB":"","number":""}`,'quick');
     const L=(v,n)=>String(v||'').replace(/[—–]/g,',').slice(0,n);
     const dd=S.drafts.find(x=>x.id===d.id)||d;
-    dd.img={template:['type','circles','stat'].includes(r.template)?r.template:'type',headline:L(r.headline,70),caption:L(r.caption,70),labelA:L(r.labelA,9),labelB:L(r.labelB,9),number:L(r.number,6)};
-    const spec=dd.img;save();imgUi();proof();
+    const spec={template:['type','circles','stat'].includes(r.template)?r.template:'type',headline:L(r.headline,70),caption:L(r.caption,70),labelA:L(r.labelA,9),labelB:L(r.labelB,9),number:L(r.number,6)};
+    dd.img=spec;save();imgUi();proof();
     const ip=$('#imgPrev');ip.src=imgUrl(spec);ip.hidden=false;$('#imgBtn').textContent='Neu entwerfen';$('#imgRevRow').hidden=false;
     logLine('Bild: Vorlage '+spec.template+', Text „'+spec.headline+'“, Entwurf '+dd.id);
     status('#imgStatus','Bild fertig. Es steht direkt darunter. Kommentiere es im Feld darunter, wenn du etwas ändern willst.');$('#imgRev').value='';
@@ -622,7 +622,7 @@ fillProfile();renderTopics();renderCards();route();
   [mcp,sample,dls]=await Promise.all([use('mcp'),use('sample'),use('downloads')]);imgUi();
   try{db=await use('db');const user=await use('user');const uid=user&&await user.id();
     if(db&&uid){docRef=db.doc(`data/users/${uid}/studio`);const snap=await Promise.race([docRef.get(),new Promise((_,j)=>setTimeout(()=>j('timeout'),1e4))]);
-      if(snap.exists){const v=snap.data();if(touched){const have=new Set(S.drafts.map(x=>x.id));S.drafts=[...S.drafts,...(v.drafts||[]).filter(x=>!have.has(x.id))];save();logLine('Konto-Daten geladen, deine letzten Änderungen blieben erhalten.')}else{S={...S,...v,profile:mergeProfile(v.profile)};fillProfile();renderTopics();renderCards();route();logLine('Konto-Daten geladen.')}}else save()}}catch{}
+      if(snap.exists){const v=JSON.parse(JSON.stringify(snap.data()));if(touched){const have=new Set(S.drafts.map(x=>x.id));S.drafts=[...S.drafts,...(v.drafts||[]).filter(x=>!have.has(x.id))];save();logLine('Konto-Daten geladen, deine letzten Änderungen blieben erhalten.')}else{S={...S,...v,profile:mergeProfile(v.profile)};fillProfile();renderTopics();renderCards();route();logLine('Konto-Daten geladen.')}}else save()}}catch{}
   if(S.seedV!==SEED_V){const old=new Map(S.trends.map(t=>[t.id,t]));const ids=new Set(SEED.map(t=>t.id));S.trends=[...SEED.map(t=>({...t,found:Date.now(),state:(old.get(t.id)||{}).state==='gebaut'?'gebaut':'neu'})),...S.trends.filter(t=>!ids.has(t.id)&&t.state==='gebaut')];S.seedV=SEED_V;S.seeded=true;save();renderCards()}
   if(!sample)status('#scanStatus','Claude ist in dieser Ansicht nicht verfügbar. Öffne das Trend-Atelier in claude.ai.',1);
   loadBrands();
