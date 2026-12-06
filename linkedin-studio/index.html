@@ -343,7 +343,7 @@ const GASP=`Regeln (GASP-Framework, Growth-Posts für LinkedIn):
 - Die Pointe muss meine eigene sein. Nie wiederholen, was die Quelle gesagt hat. Kontextualisieren, nie zusammenfassen.
 - Boomerang: Die Haltung des Posts muss zu meinem Angebot passen, damit Zustimmende mögliche Kunden sind.
 - Wunsch-Kommentar: Der Post wird so gebaut, dass ein bestimmter Kommentar entsteht (zum Beispiel „So ist es bei uns auch“ oder eine Gegenmeinung).`;
-async function ask(prompt,tier='default'){if(!sample)throw{code:'not_granted',message:'Claude ist in dieser Ansicht nicht verfügbar.'};
+async function ask(prompt,tier='default'){touched=true;if(!sample)throw{code:'not_granted',message:'Claude ist in dieser Ansicht nicht verfügbar.'};
   if(sample.json){try{return await sample.json(prompt,{modelTier:tier})}catch(e){if(e&&e.code)throw e}}
   const r=await sample(prompt,{modelTier:tier});const m=r.text.match(/\{[\s\S]*\}/);return JSON.parse(m?m[0]:r.text)}
 function errText(e){const c=e&&e.code;return c==='server_not_connected'?'Connector nicht verbunden: in claude.ai unter Einstellungen → Connectors hinzufügen.':c==='needs_reauth'?'Connector neu verbinden: claude.ai → Einstellungen → Connectors.':c==='not_in_manifest'||c==='approval_required'?'Zugriff wurde nicht erlaubt. Beim nächsten Klick erneut erlauben.':c==='rate_limited'?'Kurz warten, dann erneut versuchen.':c==='not_granted'?'Diese Funktion ist in dieser Ansicht nicht verfügbar. Öffne die Seite in claude.ai.':c==='declined'?'Abgebrochen.':(e&&e.message)||'Unbekannter Fehler.'}
@@ -521,8 +521,9 @@ const QUICK=['Auf mich umschreiben','Kürzer','Mehr Kante','Persönlicher','Einf
 $('#quick').innerHTML=QUICK.map(q=>`<button class="ghost sm" type="button" data-q="${esc(q)}">${esc(q)}</button>`).join('');
 $('#quick').addEventListener('click',e=>{const q=e.target.dataset.q;if(!q)return;revise(q==='Auf mich umschreiben'?'Schreibe den Post stärker in meiner Stimme: Rhythmus, Wortwahl und Satzlänge der Beispiel-Posts. Inhalt und Aussage bleiben.':q)});
 $('#revBtn').onclick=()=>{const v=$('#rev').value.trim();if(v)revise(v)};
-async function revise(instr){const d=D();if(!d||busy)return;busy=true;setBusy(true);status('#wsStatus','<span class="spin"></span>Überarbeite…');
+async function revise(instr){const d0=D();if(!d0||busy)return;busy=true;setBusy(true);status('#wsStatus','<span class="spin"></span>Überarbeite…');
   try{const r=await ask(`Überarbeite diesen LinkedIn-Post eines Designers nach der Anweisung. Behalte seine Stimme, die Formel und alle [Lücken], die nicht ausdrücklich gefüllt werden sollen. Keine Gedankenstriche, keine Emojis, keine KI-Floskeln, nichts erfinden.\n\nPROFIL\n${profileText()}\n\nANWEISUNG: ${instr}\n\nPOST:\n${d.text}\n\nNur JSON: {"post":"..."}`);
+    const d=S.drafts.find(x=>x.id===d0.id)||d0;
     if(r.post){d.prev=d.text;d.text=r.post;d.status='entwurf';$('#txt').value=d.text;save();renderStudio();status('#wsStatus','Überarbeitet. <button class="li-more" id="undo" type="button">Rückgängig</button>');
       $('#undo').onclick=()=>{d.text=d.prev;$('#txt').value=d.text;save();renderStudio();status('#wsStatus','Zurückgesetzt.')}}
   }catch(e){status('#wsStatus',esc(errText(e)),1)}finally{busy=false;setBusy(false)}}
@@ -543,7 +544,8 @@ function imgUi(){const d=D();const has=!!(d&&d.img);$('#imgBtn').textContent=has
 async function makeImage(instr){const d=D();if(!d){status('#imgStatus','Kein Entwurf gewählt. Wähle oben einen Entwurf.',1);return}if(busy){status('#imgStatus','Es läuft noch etwas anderes. Kurz warten.',1);return}busy=true;setBusy(true);$('#imgBtn').textContent='Gestalte…';status('#imgStatus','<span class="spin"></span>Gestalte Bild… (dauert etwa 10 bis 20 Sekunden)');
   try{const r=await ask(`Entwirf ein quadratisches Bild (Templates) für diesen LinkedIn-Post eines Brand-Designers. Bildsprache: ruhig, typografisch, dunkler Grund. Wähle ein Template:\n- "type": große Aussage (Standard)\n- "circles": zwei sich überlappende Kreise mit zwei Begriffen, wenn der Post zwei Dinge zusammenbringt (z. B. Founder und Brand)\n- "stat": nur wenn der Post eine echte Zahl enthält. Nie eine Zahl erfinden.\nFelder (Sprache wie der Post): headline (max 60 Zeichen, aus dem Post abgeleitet), caption (max 60 Zeichen, optional), labelA und labelB (je max 9 Zeichen, nur circles), number (nur stat, max 6 Zeichen). Keine Emojis, keine Gedankenstriche.\n${instr?'Änderungswunsch des Designers: '+instr+'\nBisheriges Bild: '+JSON.stringify(d.img||{})+'\n':''}\nPOST:\n${d.text}\n\nNur JSON: {"template":"type|circles|stat","headline":"","caption":"","labelA":"","labelB":"","number":""}`,'quick');
     const L=(v,n)=>String(v||'').replace(/[—–]/g,',').slice(0,n);
-    d.img={template:['type','circles','stat'].includes(r.template)?r.template:'type',headline:L(r.headline,70),caption:L(r.caption,70),labelA:L(r.labelA,9),labelB:L(r.labelB,9),number:L(r.number,6)};
+    const dd=S.drafts.find(x=>x.id===d.id)||d;
+    dd.img={template:['type','circles','stat'].includes(r.template)?r.template:'type',headline:L(r.headline,70),caption:L(r.caption,70),labelA:L(r.labelA,9),labelB:L(r.labelB,9),number:L(r.number,6)};
     save();imgUi();proof();status('#imgStatus','Bild fertig. Kommentiere es unten, wenn du etwas ändern willst.');$('#imgRev').value=''}
   catch(e){status('#imgStatus',esc(errText(e)),1)}finally{busy=false;setBusy(false)}}
 $('#imgBtn').onclick=()=>makeImage('');
