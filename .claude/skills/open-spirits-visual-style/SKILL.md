@@ -5,6 +5,8 @@ description: Use when creating any graphic, post image, carousel or visual for O
 
 # Open Spirits Design: Bildstil
 
+Layout-Raster (4:5, 1080 x 1350): Kopfzeile mit Nummer, Stichwort und Pfeil, feine Linie, Bildzone, Headline-Zone, Linie, Fußzeile mit Punkt, Absender und Regler-Balken.
+
 Erarbeitet mit Xelo aus seinen Referenzbildern. Palette aus seinem Farbstreifen, Stil aus den Referenzen (technisches Poster mit Kreis, Zahlen-Kreisbahn, Ring mit dunkler Mitte, schräg gestapelte Rundflächen, Punkte-Raster mit einem orangen Punkt).
 
 ## Palette (Hex, aus dem Farbstreifen gemessen)
@@ -25,8 +27,12 @@ Regel: Grund Petrol, Text Creme, genau ein Akzent Orange pro Bild.
 - Kleine Details wie in den Referenzen sind erlaubt: Pfeil, Punktraster, Zahl, dünner Bogen. Maximal eines.
 - Absender klein unten links: Orange Punkt plus „Open Spirits Design“.
 
-## Schrift
-Klare Grotesk, fett für die Aussage, normal für die Zeile darunter. Keine Schnörkelschrift.
+## Schriften (Pool, alle SIL Open Font License, Dateien in fonts/)
+- Economica Bold: Headlines, immer Großbuchstaben.
+- Chakra Petch SemiBold: Kopfzeile, Stichworte, Absender „Open Spirits Design“.
+- Turret Road ExtraBold: Zahlen, Indizes, große Kennzahlen, auch als Akzent-Headline möglich.
+- Electrolize Regular: Zeile unter der Headline, Fließtext.
+Keine Schnörkelschrift, keine Schreibschrift.
 
 ## Nie
 Neon und Glühen, Verläufe als Hauptwirkung, Glühbirnen, Gehirne, Roboter, Stockfotos, Gesichter, Emojis, Icon-Sets, volle Seiten voller Text.
