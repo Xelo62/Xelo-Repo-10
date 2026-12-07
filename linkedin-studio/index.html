@@ -181,6 +181,8 @@ button:disabled{opacity:.45;cursor:not-allowed}
           <p class="hint" id="visual"></p>
           <div class="row" style="margin-top:8px"><button class="dark sm" id="imgBtn" type="button">Bild erstellen</button><button class="ghost sm" id="imgDl" type="button" hidden>Als PNG speichern</button><button class="ghost sm" id="imgRm" type="button" hidden>Bild entfernen</button></div>
           <div class="row" style="margin-top:8px;flex-wrap:nowrap" id="imgRevRow" hidden><input id="imgRev" aria-label="Bild ändern" placeholder="Bild kommentieren, z. B. „Kreise statt Text“"><button class="dark" id="imgRevBtn" type="button">Ändern</button></div>
+          <div class="row" id="tplRow" style="margin-top:10px" hidden><span class="hint" style="width:100%">Vorlage wechseln (sofort, ohne neuen Claude-Aufruf):</span>
+            <button class="ghost sm" data-tpl="poster" type="button">Poster</button><button class="ghost sm" data-tpl="ring" type="button">Ring</button><button class="ghost sm" data-tpl="tiles" type="button">Flächen</button><button class="ghost sm" data-tpl="dots" type="button">Punkte</button><button class="ghost sm" data-tpl="circles" type="button">Kreise</button><button class="ghost sm" data-tpl="type" type="button">Nur Text</button><button class="ghost sm" data-tpl="stat" type="button">Zahl</button></div>
           <p class="status" id="imgStatus" role="status"></p>
           <img id="imgPrev" alt="Bildvorschau" hidden style="width:100%;max-width:360px;border-radius:12px;margin-top:8px;border:1px solid var(--line)">
         </div>
@@ -543,7 +545,7 @@ function svgFor(s){const P=PAL,ff='Helvetica Neue,Helvetica,Arial,sans-serif';
   if(s.template==='poster'){const cx=700,cy=470,pt=(r,a)=>`${(cx+r*Math.cos(a*Math.PI/180)).toFixed(1)},${(cy+r*Math.sin(a*Math.PI/180)).toFixed(1)}`;
     let ticks='';for(let a=0;a<360;a+=5)ticks+=`<line x1="${(cx+105*Math.cos(a*Math.PI/180)).toFixed(1)}" y1="${(cy+105*Math.sin(a*Math.PI/180)).toFixed(1)}" x2="${(cx+140*Math.cos(a*Math.PI/180)).toFixed(1)}" y2="${(cy+140*Math.sin(a*Math.PI/180)).toFixed(1)}" stroke="${P.orange}" stroke-width="5" stroke-linecap="round"/>`;
     let dots='';for(let r=0;r<4;r++)for(let c=0;c<5;c++)dots+=`<circle cx="${950+c*30}" cy="${120+r*30}" r="6" fill="${P.cream}" fill-opacity=".55"/>`;
-    const up=String(s.labelA||'').toUpperCase(),tag=String(s.labelB||'').toUpperCase(),num=String(s.number||'01').slice(0,2);
+    const up=String(s.labelA||'').toUpperCase(),tag=String(s.labelB||'').toUpperCase(),num=String(s.idx||'01').slice(0,2);
     b=`<circle cx="${cx}" cy="${cy}" r="330" fill="none" stroke="${P.teal2}" stroke-width="6"/><path d="M ${pt(330,200)} A 330 330 0 0 1 ${pt(330,262)}" fill="none" stroke="${P.orange}" stroke-width="12" stroke-linecap="round"/>`+
      `<circle cx="${cx}" cy="${cy+14}" r="300" fill="${P.rust}"/><circle cx="${cx}" cy="${cy}" r="300" fill="${P.deep}"/>`+ticks+
      `<circle cx="${cx}" cy="${cy}" r="76" fill="${P.orange}"/><line x1="${cx}" y1="${cy}" x2="${cx+46}" y2="${cy-46}" stroke="${P.deep}" stroke-width="7" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="11" fill="${P.deep}"/>`+
@@ -565,7 +567,7 @@ function svgFor(s){const P=PAL,ff='Helvetica Neue,Helvetica,Arial,sans-serif';
   else b=tile(`110,170 190,170 190,172 110,172`,P.orange)+hl(14,330,100,116)+cap(930);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200" width="1200" height="1200">${defs}<rect width="1200" height="1200" fill="${P.ground}"/>${b}<circle cx="106" cy="1130" r="14" fill="${P.orange}"/><text x="136" y="1142" font-family="${ff}" font-size="30" font-weight="600" fill="${P.cream}">Open Spirits Design</text></svg>`}
 const imgUrl=s=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svgFor(s));
-function imgUi(){const d=D();const has=!!(d&&d.img);$('#imgBtn').textContent=has?'Neu entwerfen':'Bild erstellen';$('#imgDl').hidden=!has||!dls;$('#imgRm').hidden=!has;$('#imgRevRow').hidden=!has;const ip=$('#imgPrev');ip.hidden=!has;if(has)ip.src=imgUrl(d.img)}
+function imgUi(){const d=D();const has=!!(d&&d.img);$('#imgBtn').textContent=has?'Neu entwerfen':'Bild erstellen';$('#imgDl').hidden=!has||!dls;$('#imgRm').hidden=!has;$('#imgRevRow').hidden=!has;$('#tplRow').hidden=!has;$$('#tplRow [data-tpl]').forEach(b=>b.style.outline=(has&&d.img.template===b.dataset.tpl)?'2px solid var(--acc)':'');const ip=$('#imgPrev');ip.hidden=!has;if(has)ip.src=imgUrl(d.img)}
 async function makeImage(instr){const d=D();if(!d){status('#imgStatus','Kein Entwurf gewählt. Wähle oben einen Entwurf.',1);return}if(busy){status('#imgStatus','Es läuft noch etwas anderes. Kurz warten.',1);return}busy=true;setBusy(true);$('#imgBtn').textContent='Gestalte…';status('#imgStatus','<span class="spin"></span>Gestalte Bild… (dauert etwa 10 bis 20 Sekunden)');
   try{const r=await ask(`Entwirf ein quadratisches Bild (Templates) für diesen LinkedIn-Post eines Brand-Designers. Bildstil (verbindlich): ${S.profile.imgstyle}\nWähle ein Template:\n- "type": reine Aussage, Standard\n- "tiles": gestapelte, leicht schräge Flächen, wenn der Post von Schichten, Aufbau oder Struktur handelt\n- "ring": ein Ring mit Mitte, wenn es um Fokus, Klarheit oder den Kern geht\n- "dots": Punkte-Raster, wenn es um Abfolge, Konstanz oder Fortschritt geht\n- "circles": zwei sich überlappende Kreise mit zwei Begriffen, wenn der Post zwei Dinge zusammenbringt\n- "poster": großer Ring mit kleinen technischen Details, wenn der Post einen klaren Kernbegriff hat. Dann labelA = Randtext (max 16 Zeichen, ein Schlüsselbegriff aus dem Post), labelB = Text auf dem Kreis (max 16 Zeichen, ein zweiter Begriff aus dem Post), number = "01". Keine erfundenen Fakten.\n- "stat": nur wenn der Post eine echte Zahl enthält. Nie eine Zahl erfinden.\nFelder (Sprache wie der Post): headline (max 60 Zeichen, aus dem Post abgeleitet), caption (max 60 Zeichen, optional), labelA und labelB (je max 16 Zeichen, nur circles und poster), number (nur stat, max 6 Zeichen). Keine Emojis, keine Gedankenstriche.\n${instr?'Änderungswunsch des Designers: '+instr+'\nBisheriges Bild: '+JSON.stringify(d.img||{})+'\n':''}\nPOST:\n${d.text}\n\nNur JSON: {"template":"type|circles|stat","headline":"","caption":"","labelA":"","labelB":"","number":""}`,'quick');
     const L=(v,n)=>String(v||'').replace(/[—–]/g,',').slice(0,n);
@@ -578,6 +580,11 @@ async function makeImage(instr){const d=D();if(!d){status('#imgStatus','Kein Ent
     setTimeout(()=>{const c=D();if(!c||!c.img){logLine('Warnung: Der Entwurf hat das Bild wieder verloren. Ich setze es erneut.');if(c){c.img=spec;save();imgUi();proof()}}},1500)}
   catch(e){status('#imgStatus',esc(errText(e)),1)}finally{busy=false;setBusy(false)}}
 $('#imgBtn').onclick=()=>makeImage('');
+$('#tplRow').addEventListener('click',e=>{const b=e.target.closest('[data-tpl]');if(!b)return;const d=D();if(!d||!d.img)return;const t=b.dataset.tpl,im=d.img;
+  const w=String(im.headline||'').replace(/[.,;:!?]/g,'').split(/\s+/).filter(x=>x.length>3);
+  if(t==='stat'&&!/\d/.test(im.number||'')){status('#imgStatus','Für „Zahl“ braucht der Post eine echte Zahl. Ich erfinde keine. Wähle eine andere Vorlage.',1);return}
+  im.template=t;if(!im.labelA)im.labelA=(w[w.length-1]||'').slice(0,16);if(!im.labelB)im.labelB=(w[0]||'').slice(0,16);
+  save();imgUi();proof();status('#imgStatus','Vorlage: '+b.textContent+'. Texte auf dem Bild kannst du unten mit einer Anweisung ändern.')});
 $('#imgRevBtn').onclick=()=>{const v=$('#imgRev').value.trim();if(v)makeImage(v)};
 $('#imgRm').onclick=()=>{const d=D();delete d.img;save();imgUi();proof();status('#imgStatus','Bild entfernt.')};
 $('#imgDl').onclick=()=>{const d=D();if(!d||!d.img||!dls)return;const im=new Image();
