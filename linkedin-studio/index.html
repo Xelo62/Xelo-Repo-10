@@ -13,11 +13,11 @@
    COLOUR and TYPE: petrol #08252A, cream #F6E7D0, orange #AA5600; Economica titles, Chakra Petch labels, Turret Road numbers, Electrolize text.
    LAYOUT: 44px bar + 40px strip; above 1100px grid and studio sit side by side, below they stack. */
 :root{color-scheme:dark;
---bg:#000103;--panel:#08252A;--line:#17474D;--ink:#F6E7D0;--mute:#A9BDB7;--acc:#E0792E;--btn:#AA5600;
---acc-ink:#FFF3E0;--ok:#6FCF9A;--warn:#F0B04A;--card:#08252A;--deep:#031316;
+--bg:#000103;--panel:#06191D;--line:#17474D;--ink:#F6E7D0;--mute:#A9BDB7;--acc:#E0792E;--btn:#AA5600;
+--acc-ink:#FFF3E0;--ok:#6FCF9A;--warn:#F0B04A;--card:#000103;--deep:#031316;
 --hd:OSHead,Economica,'Arial Narrow',sans-serif;--tech:OSTech,'Chakra Petch',system-ui,sans-serif;--num:OSNum,'Turret Road',monospace;--body:Roboto,'Segoe UI',system-ui,sans-serif}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.55 var(--body);overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:300 15px/1.55 var(--body);overflow-x:clip}
 h1,h2,h3{font-family:var(--hd);line-height:1.1;margin:0;text-wrap:balance;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
 h2{font-size:19px}h3{font-size:15px;color:var(--ink)}
 a{color:inherit}
@@ -39,7 +39,7 @@ a{color:inherit}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 label{font:600 11px var(--tech);letter-spacing:.12em;text-transform:uppercase;color:var(--mute);display:block;margin:12px 0 5px}
 .hint{font-size:13px;color:var(--mute);margin:3px 0 0}
-input,select,textarea{font:400 15px/1.5 var(--body);color:var(--ink);background:var(--deep);border:1px solid var(--line);border-radius:6px;padding:7px 10px;width:100%}
+input,select,textarea{font:300 15px/1.5 var(--body);color:var(--ink);background:var(--deep);border:1px solid var(--line);border-radius:6px;padding:7px 10px;width:100%}
 textarea{resize:vertical;min-height:80px}
 input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 button{font:600 12px var(--tech);letter-spacing:.1em;text-transform:uppercase;border-radius:6px;padding:7px 14px;min-height:34px;cursor:pointer;border:1px solid var(--line);background:transparent;color:var(--ink)}
@@ -51,7 +51,7 @@ button.ghost{border-color:var(--line)}
 button.sm{min-height:28px;padding:4px 10px;font-size:11px}
 button:disabled{opacity:.4;cursor:not-allowed}
 @media(pointer:coarse){button{min-height:44px}button.sm{min-height:40px}}
-.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:6px;padding:3px 9px;font:400 13px var(--body);letter-spacing:0;text-transform:none;cursor:pointer;min-height:26px;background:transparent;margin:0;color:var(--mute)}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:6px;padding:3px 9px;font:300 13px var(--body);letter-spacing:0;text-transform:none;cursor:pointer;min-height:26px;background:transparent;margin:0;color:var(--mute)}
 .chip input{width:auto;margin:0;accent-color:var(--btn)}
 .chip.on{border-color:var(--acc);color:var(--ink)}
 .status{font-size:13px;color:var(--mute);min-height:18px;margin:6px 0 0}
@@ -83,7 +83,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .fit b{font:800 26px/1 var(--num);letter-spacing:-.01em;font-weight:800}
 .fit b.hi{color:var(--acc)}
 .tag{display:inline-block;font:600 10px var(--tech);letter-spacing:.12em;text-transform:uppercase;border-radius:4px;padding:2px 7px;background:var(--deep);border:1px solid var(--line);color:var(--ink)}
-.xpost{background:var(--deep);border:1px solid var(--line);border-radius:8px;padding:10px}
+.xpost{background:#08252A;border:1px solid var(--line);border-radius:8px;padding:10px}
 .xh{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mute)}
 .xav{width:24px;height:24px;border-radius:6px;background:var(--teal,#145B62);color:var(--ink);display:grid;place-items:center;font:800 11px var(--num);flex:none}
 .xh b{color:var(--ink);font-weight:500}
@@ -92,7 +92,7 @@ b,strong{font-weight:500}
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;border-top:1px solid var(--line);padding-top:7px}
 .stats div{font:600 9px/1.2 var(--tech);letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
 .stats b{display:block;font:800 14px var(--num);color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:0;text-transform:none;margin-top:2px}
-.card h4{font:400 16px/1.35 var(--body);text-transform:none;letter-spacing:0;color:var(--ink)}
+.card h4{font:300 16px/1.35 var(--body);text-transform:none;letter-spacing:0;color:var(--ink)}
 .card .angle{margin:0;font-size:14.5px}
 .card .hook{margin:0;font-size:14.5px;color:var(--ink);border-inline-start:2px solid var(--btn);padding-inline-start:8px}
 .card .row{margin-top:auto}
@@ -111,7 +111,7 @@ b,strong{font-weight:500}
 .checks li{display:flex;gap:8px;padding:2px 0}
 .checks .i{flex:none;width:18px;font-weight:700}
 .checks .ok .i{color:var(--ok)}.checks .bad .i{color:var(--acc)}.checks .mid .i{color:var(--warn)}
-.hooks label{display:flex;gap:10px;font:400 14.5px var(--body);letter-spacing:0;text-transform:none;color:var(--ink);align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 10px;margin:5px 0;cursor:pointer}
+.hooks label{display:flex;gap:10px;font:300 14.5px var(--body);letter-spacing:0;text-transform:none;color:var(--ink);align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 10px;margin:5px 0;cursor:pointer}
 .hooks input{width:auto;margin-top:3px;accent-color:var(--btn)}
 .sec{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
 .mix{display:grid;gap:8px;margin-top:10px}
