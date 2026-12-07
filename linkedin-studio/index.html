@@ -526,7 +526,7 @@ $('#quick').innerHTML=QUICK.map(q=>`<button class="ghost sm" type="button" data-
 $('#quick').addEventListener('click',e=>{const q=e.target.dataset.q;if(!q)return;revise(q==='Auf mich umschreiben'?'Schreibe den Post stärker in meiner Stimme: Rhythmus, Wortwahl und Satzlänge der Beispiel-Posts. Inhalt und Aussage bleiben.':q)});
 $('#revBtn').onclick=()=>{const v=$('#rev').value.trim();if(v)revise(v)};
 async function revise(instr){const d0=D();if(!d0||busy)return;busy=true;setBusy(true);status('#wsStatus','<span class="spin"></span>Überarbeite…');
-  try{const r=await ask(`Überarbeite diesen LinkedIn-Post eines Designers nach der Anweisung. Behalte seine Stimme, die Formel und alle [Lücken], die nicht ausdrücklich gefüllt werden sollen. Keine Gedankenstriche, keine Emojis, keine KI-Floskeln, nichts erfinden.\n\nPROFIL\n${profileText()}\n\nANWEISUNG: ${instr}\n\nPOST:\n${d.text}\n\nNur JSON: {"post":"..."}`);
+  try{const r=await ask(`Überarbeite diesen LinkedIn-Post eines Designers nach der Anweisung. Behalte seine Stimme, die Formel und alle [Lücken], die nicht ausdrücklich gefüllt werden sollen. Keine Gedankenstriche, keine Emojis, keine KI-Floskeln, nichts erfinden.\n\nPROFIL\n${profileText()}\n\nANWEISUNG: ${instr}\n\nPOST:\n${d0.text}\n\nNur JSON: {"post":"..."}`);
     const d=S.drafts.find(x=>x.id===d0.id)||d0;
     if(r.post){d.prev=d.text;d.text=r.post;d.status='entwurf';$('#txt').value=d.text;save();renderStudio();status('#wsStatus','Überarbeitet. <button class="li-more" id="undo" type="button">Rückgängig</button>');
       $('#undo').onclick=()=>{d.text=d.prev;$('#txt').value=d.text;save();renderStudio();status('#wsStatus','Zurückgesetzt.')}}
