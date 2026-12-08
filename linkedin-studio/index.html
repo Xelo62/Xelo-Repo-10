@@ -301,7 +301,7 @@ b,strong{font-weight:500}
 {
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const VX='vidIQ', MC='Metricool Social Media Management';
+const VX='vidIQ', MC='Metricool Social Media Management', GD='Google Drive';
 const FORMATS={'trend-riding':'Trend-Riding','newsjacking':'News-Jacking','brandjacking':'Brand-Jacking','namejacking':'Name-Jacking','hot-take':'Hot Take','meme':'Meme'};
 const BUCKETS={growth:'Growth',authority:'Authority',sales:'Sales',personal:'Personal'};
 const TARGET={growth:40,authority:30,sales:20,personal:10};
@@ -635,7 +635,7 @@ const tomorrow=new Date();tomorrow.setDate(tomorrow.getDate()+1);$('#pDate').val
 function renderPlan(){const ok=S.drafts.filter(d=>d.status==='freigegeben');
   $('#planSel').innerHTML=ok.length?ok.map(d=>`<option value="${esc(d.id)}">${esc((d.text.split('\n')[0]||'').slice(0,70))}</option>`).join(''):'<option value="">Noch kein freigegebener Post</option>';
   const d=S.drafts.find(x=>x.id===$('#planSel').value);$('#planPrev').textContent=d?d.text.slice(0,220)+(d.text.length>220?' …':''):'Gib im Cockpit einen Entwurf frei.';
-  $('#planImg').textContent=d&&d.img?'Dieser Post hat ein Bild. Speichere es im Cockpit als PNG und hänge es in LinkedIn an, wenn dich Metricool erinnert. Metricool bekommt von hier nur den Text.':'';
+  $('#planImg').textContent=d&&d.img?'Dieser Post hat ein Bild. Es wird beim Einplanen automatisch über Google Drive an Metricool übergeben.':'';
   $('#planBtn').disabled=!d||!linkedinOk();$('#tzHint').textContent=`Zeitzone der Marke: ${tzOf()}`;
   const since=Date.now()-30*864e5;const pl=S.drafts.filter(x=>x.status==='geplant'&&(x.plannedAt||0)>since);const tot=pl.length||1;
   $('#mix').innerHTML=Object.keys(TARGET).map(k=>{const c=pl.filter(x=>x.bucket===k).length;const pc=Math.round(c/tot*100);return `<div class="r"><span>${BUCKETS[k]}</span><div class="bar"><i style="width:${pl.length?pc:0}%"></i><u style="left:${TARGET[k]}%"></u></div><span class="v">${pl.length?pc:0} % · ${c}</span></div>`}).join('');
@@ -660,8 +660,15 @@ $('#bestBtn').onclick=async()=>{const id=$('#brand').value;if(!id||!mcp)return;c
   catch(e){$('#bestOut').innerHTML=`<span class="hint">${esc(errText(e))}</span>`}};
 $('#bestOut').addEventListener('click',e=>{const h=e.target.dataset.h;if(h&&/^\d\d:\d\d$/.test(h))$('#pTime').value=h});
 $('#modes').addEventListener('change',()=>$$('#modes .chip').forEach(c=>c.classList.toggle('on',c.querySelector('input').checked)));
+function pngB64(spec){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>{try{const c=document.createElement('canvas');c.width=1080;c.height=1350;c.getContext('2d').drawImage(im,0,0,1080,1350);res(c.toDataURL('image/png').split(',')[1])}catch(e){rej(e)}};im.onerror=()=>rej(new Error('Bild konnte nicht gerendert werden.'));im.src=imgUrl(spec)})}
+function driveId(r){const p=r&&r.payload;if(p&&typeof p.id==='string')return p.id;const m=JSON.stringify(p||'').match(/"id":"([\w-]{10,})"/);return m?m[1]:''}
+async function uploadImage(d){const b64=await pngB64(d.img);if(!b64||b64.length<2000)throw new Error('Das Bild ist leer.');
+  const up=await mcp.callTool(GD,'create_file',{title:`trend-atelier-${new Date().toISOString().slice(0,10)}-${d.id}.png`,base64Content:b64,contentMimeType:'image/png',disableConversionToGoogleType:true},{cache:false});
+  const id=driveId(up);if(!id)throw new Error('Google Drive hat keine Datei-ID geliefert.');
+  await mcp.callTool(GD,'share_file',{fileId:id,permissionId:'anyoneWithLink',role:'reader'},{cache:false});
+  return `https://drive.google.com/file/d/${id}/view?usp=drivesdk`}
 $('#planBtn').onclick=()=>{const d=S.drafts.find(x=>x.id===$('#planSel').value);if(!d)return;const mode=$('input[name=mode]:checked').value;
-  $('#dlgB').textContent=`„${(d.text.split('\n')[0]||'').slice(0,80)}“ am ${$('#pDate').value.split('-').reverse().join('.')} um ${$('#pTime').value} (${tzOf()}) auf LinkedIn. ${mode==='auto'?'Metricool veröffentlicht automatisch.':mode==='draft'?'Wird nur als Entwurf abgelegt.':'Du bekommst eine Push-Nachricht und veröffentlichst selbst.'}`;
+  $('#dlgB').textContent=`„${(d.text.split('\n')[0]||'').slice(0,80)}“ am ${$('#pDate').value.split('-').reverse().join('.')} um ${$('#pTime').value} (${tzOf()}) auf LinkedIn. ${d.img?'Mit Bild. ':'Ohne Bild. '}${mode==='auto'?'Metricool veröffentlicht automatisch.':mode==='draft'?'Wird nur als Entwurf abgelegt.':'Du bekommst eine Push-Nachricht und veröffentlichst selbst.'}`;
   $('#dlg').classList.add('on');$('#dlgOk').focus()};
 $('#dlgNo').onclick=()=>$('#dlg').classList.remove('on');
 addEventListener('keydown',e=>{if(e.key==='Escape')$('#dlg').classList.remove('on')});
@@ -670,8 +677,10 @@ $('#dlgOk').onclick=async()=>{$('#dlg').classList.remove('on');const d=S.drafts.
   if(new Date(`${date}T${time}`)<new Date())return status('#planStatus','Der Zeitpunkt liegt in der Vergangenheit.',1);
   const info={autoPublish:mode==='auto',draft:mode==='draft',descendants:[],firstCommentText:'',hasNotReadNotes:false,media:[],mediaAltText:[],providers:[{network:'linkedin'}],
     publicationDate:{dateTime:`${date}T${time}:00`,timezone:tz},shortener:false,smartLinkData:{ids:[]},text:d.text,linkedinData:{type:'post',previewIncluded:true,publishImagesAsPDF:false}};
-  $('#planBtn').disabled=true;status('#planStatus','<span class="spin"></span>Sende an Metricool…');
-  try{const r=await mcp.callTool(MC,'createScheduledPost',{blogId:$('#brand').value,date:`${date}T${time}:00${offset(tz,date,time)}`,info:JSON.stringify(info)},{cache:false});
+  $('#planBtn').disabled=true;
+  try{if(d.img){status('#planStatus','<span class="spin"></span>Lade das Bild in Google Drive hoch…');try{info.media=[await uploadImage(d)];info.mediaAltText=[String(d.img.headline||'').slice(0,200)]}catch(e){logLine('Bild-Upload fehlgeschlagen: '+errText(e));$('#planBtn').disabled=false;return status('#planStatus','Nicht eingeplant, weil das Bild nicht hochgeladen werden konnte: '+esc(errText(e))+' Es wurde nichts an Metricool gesendet.',1)}}
+  status('#planStatus','<span class="spin"></span>Sende an Metricool…');
+  const r=await mcp.callTool(MC,'createScheduledPost',{blogId:$('#brand').value,date:`${date}T${time}:00${offset(tz,date,time)}`,info:JSON.stringify(info)},{cache:false});
     const txt=JSON.stringify(r.payload||'');const url=(txt.match(/https:\/\/[^"\\\s]*metricool[^"\\\s]*/)||[])[0]||'';
     Object.assign(d,{status:'geplant',plannedAt:Date.now(),when:`${date.split('-').reverse().join('.')} · ${time}`,plannerUrl:url,mode});save();renderPlan();renderStudio();
     status('#planStatus',url?`Eingeplant. <a href="${esc(url)}" target="_blank" rel="noopener">In Metricool ansehen</a>`:'Eingeplant.')}
