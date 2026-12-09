@@ -200,6 +200,13 @@ b,strong{font-weight:500}
           <img id="imgPrev" alt="Bildvorschau" hidden style="width:100%;max-width:360px;border-radius:12px;margin-top:8px;border:1px solid var(--line)">
         </div>
 
+        <div class="sec"><h3>Blog</h3>
+          <p class="hint">Baut aus dem Post einen ausgebauten Blogartikel (Markdown, Englisch). Du bekommst die Datei samt Bild. Veröffentlicht wird nichts.</p>
+          <div class="row" style="margin-top:8px"><button class="dark sm" id="blogBtn" type="button">Als Blog ausbauen</button><button class="ghost sm" id="blogDl" type="button" hidden>Datei und Bild laden</button></div>
+          <p class="status" id="blogStatus" role="status"></p>
+          <textarea id="blogTxt" aria-label="Blogartikel" style="min-height:220px" hidden></textarea>
+        </div>
+
         <div class="sec"><h3>Text bearbeiten</h3>
           <div class="hooks" id="hooks" style="margin-top:8px"></div>
           <textarea id="txt" aria-label="Posttext" style="min-height:260px"></textarea>
@@ -367,7 +374,7 @@ function errText(e){const c=e&&e.code;return c==='server_not_connected'?'Connect
 const LOG=[];
 function logLine(t){const d=new Date();LOG.unshift(String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+':'+String(d.getSeconds()).padStart(2,'0')+'  '+t);LOG.length=Math.min(LOG.length,25);const el=$('#logList');if(el)el.textContent=LOG.join('\n')}
 function status(sel,html,err){const el=$(sel);el.classList.toggle('err',!!err);el.innerHTML=html;const t=String(html).replace(/<[^>]*>/g,'').trim();if(t)logLine((err?'Fehler: ':'')+t)}
-function setBusy(b){['#scanBtn','#ideaBtn','#ideaDirect','#revBtn','#imgBtn','#imgRevBtn'].forEach(s=>{const e=$(s);if(e)e.disabled=b})}
+function setBusy(b){['#scanBtn','#ideaBtn','#ideaDirect','#revBtn','#imgBtn','#imgRevBtn','#blogBtn'].forEach(s=>{const e=$(s);if(e)e.disabled=b})}
 
 /* ---------- Radar: sechs Formate aus dem Video ---------- */
 const ORDER=['trend-riding','newsjacking','brandjacking','namejacking','hot-take','meme'];
@@ -496,7 +503,7 @@ async function build(t){if(busy)return;busy=true;setBusy(true);
     S.drafts.unshift(d);cur=d.id;const tr=S.trends.find(x=>x.id===t.id);if(tr)tr.state='gebaut';save();renderCards();renderStudio()}
   catch(e){$('#stEmpty').textContent='Entwurf fehlgeschlagen: '+errText(e)}finally{busy=false;setBusy(false)}}
 const D=()=>S.drafts.find(d=>d.id===cur);
-function renderStudio(){const n=S.drafts.filter(d=>d.status==='entwurf').length;$('#nDraft').hidden=!n;$('#nDraft').textContent=n;
+function renderStudio(){setTimeout(blogUi,0);const n=S.drafts.filter(d=>d.status==='entwurf').length;$('#nDraft').hidden=!n;$('#nDraft').textContent=n;
   if(!S.drafts.length||!D()&&!(cur=S.drafts[0]?.id)){$('#stEmpty').hidden=false;$('#st').hidden=true;return}
   const d=D();$('#stEmpty').hidden=true;$('#st').hidden=false;
   $('#draftSel').innerHTML=S.drafts.map(x=>`<option value="${esc(x.id)}" ${x.id===cur?'selected':''}>${esc((x.status==='geplant'?'Geplant: ':x.status==='freigegeben'?'Frei: ':'')+(x.text.split('\n')[0]||'Entwurf').slice(0,60))}</option>`).join('');
@@ -545,6 +552,25 @@ async function revise(instr){const d0=D();if(!d0||busy)return;busy=true;setBusy(
       $('#undo').onclick=()=>{d.text=d.prev;$('#txt').value=d.text;save();renderStudio();status('#wsStatus','Zurückgesetzt.')}}
   }catch(e){status('#wsStatus',esc(errText(e)),1)}finally{busy=false;setBusy(false)}}
 $('#copyBtn').onclick=async()=>{try{await navigator.clipboard.writeText(D().text);status('#wsStatus','Kopiert. Du kannst ihn direkt in LinkedIn einfügen.')}catch{status('#wsStatus','Kopieren nicht erlaubt: Text im Feld markieren und kopieren.',1)}};
+
+/* ---------- Blog ---------- */
+function blogMd(d){const b=d.blog;if(!b)return'';const day=new Date(d.plannedAt||d.created||Date.now()).toISOString().slice(0,10);
+  return `---\ntitle: ${JSON.stringify(b.title)}\ndate: ${day}\nlang: en\nslug: ${b.slug}\ndescription: ${JSON.stringify(b.description||'')}\nimage: ${d.img?b.slug+'.png':''}\nsource: linkedin\n---\n\n${b.body}\n`}
+function blogUi(){const d=D();const has=!!(d&&d.blog);$('#blogTxt').hidden=!has;$('#blogDl').hidden=!has;if(has&&document.activeElement!==$('#blogTxt'))$('#blogTxt').value=d.blog.body;
+  $('#blogBtn').textContent=has?'Neu ausbauen':'Als Blog ausbauen'}
+$('#blogTxt').addEventListener('input',()=>{const d=D();if(d&&d.blog){d.blog.body=$('#blogTxt').value;save()}});
+$('#blogBtn').onclick=async()=>{const d0=D();if(!d0||busy)return;busy=true;setBusy(true);status('#blogStatus','<span class="spin"></span>Baue den Blogartikel, das dauert etwa eine Minute…');
+  try{const r=await ask(`Baue aus diesem LinkedIn-Post eines Designers einen ausgebauten Blogartikel. Sprache: ${S.profile.lang||'English'}. 700 bis 1000 Wörter, 3 bis 5 Zwischenüberschriften (## in Markdown), kurzer Einstieg, klarer Schluss. Behalte seine Stimme, seine Haltung und die Pointe des Posts. Vertiefe mit Erklärung, Begründung und Beispielen, die aus seiner Sicht plausibel sind, aber erfinde keine Kunden, Zahlen, Zitate oder Fakten. Keine Gedankenstriche, keine Emojis, keine KI-Floskeln, keine Platzhalter.\n\nPROFIL\n${profileText()}\n\nPOST:\n${d0.text}\n\nNur JSON: {"title":"...","slug":"kleinbuchstaben-mit-bindestrichen","description":"ein Satz, max 160 Zeichen","body":"Markdown ohne den Titel"}`);
+    const d=S.drafts.find(x=>x.id===d0.id)||d0;
+    const slug=String(r.slug||r.title||'post').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,70)||'post';
+    if(!r.title||!r.body)throw new Error('Claude hat keinen Artikel geliefert.');
+    d.blog={title:String(r.title),slug,description:String(r.description||''),body:String(r.body)};save();blogUi();status('#blogStatus','Fertig. Lies ihn durch, du kannst ihn im Feld ändern.')}
+  catch(e){status('#blogStatus',esc(errText(e)),1)}finally{busy=false;setBusy(false)}};
+$('#blogDl').onclick=async()=>{const d=D();if(!d||!d.blog||!dls)return;
+  try{await dls.save({filename:d.blog.slug+'.md',data:new Blob([blogMd(d)],{type:'text/markdown'})});
+    if(d.img){const b64=await pngB64(d.img);const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);await dls.save({filename:d.blog.slug+'.png',data:new Blob([u],{type:'image/png'})})}
+    status('#blogStatus','Gespeichert: '+esc(d.blog.slug)+'.md'+(d.img?' und .png':'')+'.')}
+  catch(e){status('#blogStatus',esc(errText(e)),1)}};
 $('#toPlan').onclick=()=>{const d=D();if(checks(d.text))return status('#wsStatus','Erst die [Lücken] mit deinem eigenen Beispiel füllen oder löschen.',1);d.status='freigegeben';save();location.hash='#planer'};
 
 /* ---------- Bild ---------- */
